@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.1.0 - 2026-11-29
+
+### Features
+
+- Return a capped answer as a CappedError, which unwraps to the quota_exceeded Error ([`dbb189c`](https://github.com/vpndetection-io/sdk-go/commit/dbb189ce5baf372fbf6dd21dc14052701f4d0c11))
+
 ## 6.0.0 - 2026-11-29
 
 ### Breaking changes
