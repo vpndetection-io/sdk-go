@@ -7,10 +7,16 @@ package middleware_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	vpndetection "github.com/vpndetection-io/sdk-go/v5"
@@ -40,6 +46,25 @@ type corpusData struct {
 			Why       string          `json:"why"`
 			Condition json.RawMessage `json:"condition"`
 		} `json:"invalidConditions"`
+		Capped struct {
+			Why       string          `json:"why"`
+			Body      json.RawMessage `json:"body"`
+			Condition json.RawMessage `json:"condition"`
+			Expect    struct {
+				FailOpen struct {
+					Passes   bool `json:"passes"`
+					Attached bool `json:"attached"`
+				} `json:"failOpen"`
+				FailClosed struct {
+					Passes bool `json:"passes"`
+				} `json:"failClosed"`
+				Log struct {
+					Level            string `json:"level"`
+					Names            string `json:"names"`
+					AtMostPerSeconds int    `json:"atMostPerSeconds"`
+				} `json:"log"`
+			} `json:"expect"`
+		} `json:"capped"`
 	} `json:"middleware"`
 }
 
@@ -58,6 +83,99 @@ func TestCorpusConditions(t *testing.T) {
 			slices.Sort(want)
 			if len(missing) != len(want) || !slices.Equal(missing, want) {
 				t.Errorf("MissingMembers = %v, want %v (%s)", missing, want, c.Why)
+			}
+		})
+	}
+}
+
+// A capped lookup is a failed one: nothing is attached and no condition is
+// evaluated, so a condition the basics cannot answer is no misconfiguration
+// here. It fails open, refuses under FailClosed, and logs at error level naming
+// quota_exceeded, once however many requests are capped.
+func TestCorpusACappedLookupIsAFailedLookup(t *testing.T) {
+	c := corpus(t).Middleware.Capped
+	if c.Expect.Log.Level != "error" || c.Expect.Log.Names != "quota_exceeded" {
+		t.Fatalf("the corpus expects a %q log naming %q, want an error naming quota_exceeded", c.Expect.Log.Level,
+			c.Expect.Log.Names)
+	}
+	for _, failClosed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("failClosed %v", failClosed), func(t *testing.T) {
+			var logged syncBuilder
+			var requests atomic.Int32
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(c.Body)
+			}))
+			t.Cleanup(origin.Close)
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL:        origin.URL,
+				BlockCondition: toConditions(t, c.Condition),
+				FailClosed:     failClosed,
+				OnMissingField: middleware.MissingFieldError,
+				Logger:         slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			for range 5 {
+				lookup, err := core.Evaluate(t.Context(), "request")
+				if err != nil {
+					t.Fatalf("Evaluate = %v, want no error: no condition is evaluated on a capped lookup", err)
+				}
+				var apiErr *vpndetection.Error
+				if !errors.As(lookup.Err, &apiErr) || apiErr.Kind != vpndetection.KindQuotaExceeded {
+					t.Fatalf("Lookup.Err = %v, want quota_exceeded", lookup.Err)
+				}
+				if attached := lookup.Result != nil; attached != c.Expect.FailOpen.Attached {
+					t.Errorf("a result attached = %v, want %v (%s)", attached, c.Expect.FailOpen.Attached, c.Why)
+				}
+				want := c.Expect.FailOpen.Passes
+				if failClosed {
+					want = c.Expect.FailClosed.Passes
+				}
+				if passes := !lookup.Blocked; passes != want {
+					t.Errorf("passes = %v with failClosed %v, want %v", passes, failClosed, want)
+				}
+			}
+			if lines := strings.Count(logged.String(), "\n"); lines != 1 {
+				t.Errorf("logged %d lines for 5 capped requests, want 1: %q", lines, logged.String())
+			}
+			line := logged.String()
+			if !strings.Contains(line, "level=ERROR") || !strings.Contains(line, c.Expect.Log.Names) {
+				t.Errorf("logged %q, want an ERROR line naming %s", line, c.Expect.Log.Names)
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("the origin got %d requests, want 1: the capped answer is cached", got)
+			}
+		})
+	}
+}
+
+// A request whose answer is not capped logs nothing, a full answer and a
+// keyless one alike.
+func TestAnUncappedLookupLogsNothing(t *testing.T) {
+	for name, body := range map[string]string{
+		"a keyless answer": keylessBody(``),
+		"a full answer":    keylessBody(`"type":"hosting",`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged syncBuilder
+			var requests atomic.Int32
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL:        serves(t, body, &requests).URL,
+				BlockCondition: middleware.Conditions{{"is_vpn": true}},
+				Logger:         slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			lookup, err := core.Evaluate(t.Context(), "request")
+			if err != nil || lookup.Err != nil || lookup.Result == nil {
+				t.Fatalf("Evaluate = %+v, %v, want the answer attached", lookup, err)
+			}
+			if logged.Len() != 0 {
+				t.Errorf("logged %q, want nothing", logged.String())
 			}
 		})
 	}
@@ -196,4 +314,28 @@ func corpus(t *testing.T) corpusData {
 		t.Fatal("no middleware corpus in testdata/")
 	}
 	return data
+}
+
+// A log sink the middleware may write from any request's goroutine.
+type syncBuilder struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuilder) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuilder) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func (s *syncBuilder) Len() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Len()
 }

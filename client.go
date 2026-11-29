@@ -6,8 +6,10 @@
 // plan answers each address's first lookups of the day without one, with ip,
 // is_vpn, the Tor and relay members, is_anycast, hostname, location and asn. A
 // free API key answers your organization's first lookups each day with every
-// field, and the basics with no cap. The Data plan answers every field on every
-// lookup. A batch needs a paid plan.
+// field. Once those are used, or a paid key's quota or overage cap is, an
+// answer has only the basics and carries cap_reached true: the call returns it
+// as a quota_exceeded error whose Result is that answer. The Data plan answers
+// every field on every lookup. A batch needs a paid plan.
 package vpndetection
 
 import (
@@ -134,7 +136,16 @@ func New(opts ...Option) (*Client, error) {
 // With UserAgent, the answer is cached and shared on the address and that
 // agent together: apart from the address's plain answer and from another
 // agent's. A bogon's answer carries no UserAgent verdict.
+//
+// An answer with CapReached true, fresh or cached, is returned as a
+// KindQuotaExceeded *Error carrying it as Error.Result, never retried: the
+// organization's lookups with every field are used, and the answer has the
+// basics.
 func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*Result, error) {
+	return raiseCapped(c.lookup(ctx, ip, opts))
+}
+
+func (c *Client) lookup(ctx context.Context, ip string, opts []LookupOption) (*Result, error) {
 	call := c.callConfig()
 	for _, opt := range opts {
 		opt.applyLookup(&call)
@@ -207,7 +218,13 @@ func (c *Client) serve(ctx context.Context, key answerKey, retries int) (*Result
 // Deliberately NOT cached. The cache is keyed by address, and the whole question
 // here is which address that is: a laptop that moves between networks would
 // otherwise be told where it used to be.
+//
+// A capped answer is raised as Lookup raises it.
 func (c *Client) MyIP(ctx context.Context, opts ...LookupOption) (*Result, error) {
+	return raiseCapped(c.myIP(ctx, opts))
+}
+
+func (c *Client) myIP(ctx context.Context, opts []LookupOption) (*Result, error) {
 	call := c.callConfig()
 	for _, opt := range opts {
 		opt.applyLookup(&call)
@@ -244,6 +261,10 @@ func (c *Client) MyIP(ctx context.Context, opts ...LookupOption) (*Result, error
 // UserAgents sends each address's agent, and UserAgent one for every address
 // UserAgents does not name. Each address's answer is cached and shared on the
 // address and its agent together, as Lookup's is.
+//
+// An entry answered with CapReached true is that address's error, as Lookup
+// raises it: KindQuotaExceeded, carrying the answer as Error.Result, and the
+// other entries still answer.
 func (c *Client) LookupBatch(
 	ctx context.Context, ips []string, opts ...BatchOption,
 ) (map[string]BatchResult, error) {
@@ -287,6 +308,7 @@ func (c *Client) LookupBatch(
 	out := make(map[string]BatchResult, len(asked))
 	for i, ip := range asked {
 		if answer, ok := results[keys[i]]; ok {
+			answer.Result, answer.Err = raiseCapped(answer.Result, answer.Err)
 			out[ip] = answer
 		}
 	}
@@ -472,7 +494,7 @@ func (c *Client) lookupChunk(ctx context.Context, keys []answerKey, retries int)
 			continue
 		}
 		if raw, ok := body.Errors[ip]; ok {
-			failed, _, ok := decodeComplete[api.BatchLookupError](raw)
+			failed, ok := decodeComplete[api.BatchLookupError](raw)
 			if !ok {
 				out[key] = BatchResult{Err: unreadable(body.status, "the batch error for "+ip+" was not one")}
 				continue
@@ -570,8 +592,8 @@ func WithBaseURL(rawURL string) Option {
 }
 
 // WithCache sizes the per-client answer cache. Defaults are 10000 addresses and
-// a one hour TTL. An answer marked TrialExpired or CapReached stays a minute at
-// most. A TTL under 100ns is refused by New: a bare number such as 60 is 60ns,
+// a one hour TTL. An answer marked CapReached stays a minute at most, and raises
+// again on every hit. A TTL under 100ns is refused by New: a bare number such as 60 is 60ns,
 // so write it as 60*time.Second.
 func WithCache(size int, ttl time.Duration) Option {
 	return func(c *config) error {

@@ -1,21 +1,32 @@
-// An answer past a free key's full answers for the day, or past a reached cap,
-// can change as soon as the organization's day, plan or cap does, so it is
-// cached for a minute at most rather than for the client's TTL.
+// A capped answer can change as soon as the organization's day, plan or cap
+// does, so it is cached for a minute at most rather than for the client's TTL,
+// and raises quota_exceeded on every hit. Only cap_reached shortens it.
 
 package vpndetection
 
 import (
+	"errors"
 	"maps"
 	"sync"
 	"testing"
 	"time"
 )
 
+// 45.83.91.3 carries a member no longer in the API, which must not shorten the
+// answer's life as the free plan's trial_expired did.
 var cacheLifeFlags = map[string]map[string]any{
 	"45.83.91.1": nil,
-	"45.83.91.2": {"trial_expired": false, "cap_reached": false},
+	"45.83.91.2": {"cap_reached": false},
 	"45.83.91.3": {"trial_expired": true},
 	"45.83.91.4": {"cap_reached": true},
+}
+
+func assertCapped(t *testing.T, what string, err error) {
+	t.Helper()
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Kind != KindQuotaExceeded || apiErr.Result == nil {
+		t.Errorf("%s: error = %v, want quota_exceeded carrying the answer", what, err)
+	}
 }
 
 func cacheLifeStub() *stubTransport {
@@ -35,7 +46,7 @@ func TestEachAnswerIsCachedAsLongAsItsFlagsAllow(t *testing.T) {
 	}{
 		{"45.83.91.1", time.Hour, time.Hour},
 		{"45.83.91.2", time.Hour, time.Hour},
-		{"45.83.91.3", time.Hour, time.Minute},
+		{"45.83.91.3", time.Hour, time.Hour},
 		{"45.83.91.4", time.Hour, time.Minute},
 		{"45.83.91.3", 5 * time.Second, 5 * time.Second},
 		{"45.83.91.4", 5 * time.Second, 5 * time.Second},
@@ -49,8 +60,16 @@ func TestEachAnswerIsCachedAsLongAsItsFlagsAllow(t *testing.T) {
 			var err error
 			if how == "Lookup" {
 				_, err = client.Lookup(t.Context(), tc.ip)
+				if tc.ip == "45.83.91.4" {
+					assertCapped(t, how, err)
+					err = nil
+				}
 			} else {
-				_, err = client.LookupBatch(t.Context(), []string{tc.ip, "45.83.91.1"})
+				var answers map[string]BatchResult
+				answers, err = client.LookupBatch(t.Context(), []string{tc.ip, "45.83.91.1"})
+				if tc.ip == "45.83.91.4" {
+					assertCapped(t, how, answers[tc.ip].Err)
+				}
 			}
 			after := time.Now()
 			if err != nil {
@@ -69,46 +88,39 @@ func TestEachAnswerIsCachedAsLongAsItsFlagsAllow(t *testing.T) {
 	}
 }
 
-func TestAReducedAnswerIsStillCachedSoARepeatSendsNothing(t *testing.T) {
+func TestACappedAnswerIsStillCachedSoARepeatSendsNothing(t *testing.T) {
 	stub := cacheLifeStub()
 	client := newTestClient(t, stub)
 
-	if _, err := client.Lookup(t.Context(), "45.83.91.3"); err != nil {
-		t.Fatalf("Lookup: %v", err)
-	}
-	again, err := client.Lookup(t.Context(), "45.83.91.3")
-	if err != nil {
-		t.Fatalf("Lookup: %v", err)
-	}
-	if !BoolValue(again.TrialExpired) {
-		t.Errorf("TrialExpired = %v, want true", again.TrialExpired)
-	}
+	_, err := client.Lookup(t.Context(), "45.83.91.4")
+	assertCapped(t, "Lookup", err)
+	_, err = client.Lookup(t.Context(), "45.83.91.4")
+	assertCapped(t, "Lookup again", err)
 	if stub.count() != 1 {
 		t.Errorf("issued %d request(s), want 1", stub.count())
 	}
 }
 
-func TestAReducedAnswerPastItsLifeIsAskedForAgain(t *testing.T) {
+func TestACappedAnswerPastItsLifeIsAskedForAgain(t *testing.T) {
 	stub := cacheLifeStub()
 	client := newTestClient(t, stub)
 
-	if _, err := client.Lookup(t.Context(), "45.83.91.4"); err != nil {
-		t.Fatalf("Lookup: %v", err)
-	}
+	_, err := client.Lookup(t.Context(), "45.83.91.4")
+	assertCapped(t, "Lookup", err)
 	held, _ := client.cache.lru.Peek(answerKey{ip: "45.83.91.4"})
 	held.expires = time.Now().Add(-time.Millisecond)
 	client.cache.lru.Add(answerKey{ip: "45.83.91.4"}, held)
-	if _, err := client.Lookup(t.Context(), "45.83.91.4"); err != nil {
-		t.Fatalf("Lookup: %v", err)
-	}
+	_, err = client.Lookup(t.Context(), "45.83.91.4")
+	assertCapped(t, "Lookup past its life", err)
 	if stub.count() != 2 {
 		t.Errorf("issued %d request(s), want 2 - a stale answer was served", stub.count())
 	}
 }
 
 // The shorter life changes how long an answer is held, never how a miss is
-// served: concurrent misses for a reduced answer still share one request.
-func TestConcurrentMissesForAReducedAnswerShareOneRequest(t *testing.T) {
+// served: concurrent misses for a capped answer still share one request, and
+// each raises.
+func TestConcurrentMissesForACappedAnswerShareOneRequest(t *testing.T) {
 	stub := cacheLifeStub()
 	stub.delay = 200 * time.Millisecond
 	client := newTestClient(t, stub)
@@ -116,15 +128,16 @@ func TestConcurrentMissesForAReducedAnswerShareOneRequest(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Go(func() {
-			if _, err := client.Lookup(t.Context(), "45.83.91.4"); err != nil {
-				t.Errorf("a caller: %v", err)
-			}
+			_, err := client.Lookup(t.Context(), "45.83.91.4")
+			assertCapped(t, "a caller", err)
 		})
 	}
 	wg.Go(func() {
-		if _, err := client.LookupBatch(t.Context(), []string{"45.83.91.4"}); err != nil {
+		answers, err := client.LookupBatch(t.Context(), []string{"45.83.91.4"})
+		if err != nil {
 			t.Errorf("the batch: %v", err)
 		}
+		assertCapped(t, "the batch's entry", answers["45.83.91.4"].Err)
 	})
 	wg.Wait()
 

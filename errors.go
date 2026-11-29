@@ -17,6 +17,9 @@ import (
 // and retrying works. A spent quota carries no such header and retrying will
 // not help until the window rolls over or the limit is raised. The header is
 // the only thing that distinguishes them.
+//
+// KindQuotaExceeded is also what an answer with CapReached true raises, with
+// status 200 and the answer as Error.Result.
 type ErrorKind string
 
 const (
@@ -40,6 +43,9 @@ type Error struct {
 	// RetryAfter is how long the server asked us to wait. Zero when it did not
 	// ask, which on a 429 means an allowance is spent rather than throttled.
 	RetryAfter time.Duration
+	// Result is the answer a capped lookup raised KindQuotaExceeded for: the
+	// basics, with CapReached true. Nil on every other error.
+	Result *Result
 
 	cause error
 }
@@ -95,6 +101,27 @@ func errorFromResponse(status int, header http.Header, body []byte) *Error {
 		return &Error{Kind: KindBadRequest, Message: message, StatusCode: status}
 	}
 	return &Error{Kind: KindServerError, Message: message, StatusCode: status}
+}
+
+// What every answer with CapReached true raises, whether it came fresh or from
+// the cache: the organization's allowance for full answers is used, and a
+// caller reading the basics as if they were the whole answer would run on
+// without noticing.
+func cappedAnswer(result *Result) *Error {
+	return &Error{
+		Kind:       KindQuotaExceeded,
+		Message:    "the organization's lookups with every field are used; this answer has the basics",
+		StatusCode: http.StatusOK,
+		Result:     result,
+	}
+}
+
+// Raises a capped answer and hands any other back as it came.
+func raiseCapped(result *Result, err error) (*Result, error) {
+	if err == nil && BoolValue(result.CapReached) {
+		return nil, cappedAnswer(result)
+	}
+	return result, err
 }
 
 // A 2xx the call cannot read as its answer. It is the server's fault rather than

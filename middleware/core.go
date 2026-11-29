@@ -20,6 +20,10 @@ const (
 	DefaultRetries = 0
 )
 
+// cappedLogEvery is how often a capped lookup is logged: once a minute is a
+// signal, and one line per request would be an outage of its own.
+const cappedLogEvery = time.Minute
+
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
 type RequestView struct {
@@ -43,9 +47,12 @@ type IPSelector[Req any] func(request Req) string
 type Lookup struct {
 	// IP is the address that was classified, as the selector resolved it.
 	IP string
-	// Result is the answer. Nil when the lookup failed.
+	// Result is the answer. Nil when the lookup failed, a capped one included.
 	Result *vpndetection.Result
-	// Err is why the lookup failed. Nil when it succeeded.
+	// Err is why the lookup failed. Nil when it succeeded. A capped lookup, one
+	// answered with the basics because the organization's lookups with every
+	// field are used, is a failed one: a quota_exceeded Error, which fails open
+	// with nothing attached and is logged at error level at most once a minute.
 	Err error
 	// Blocked reports whether the condition matched. Always false when no
 	// condition was configured.
@@ -85,15 +92,16 @@ type Options[Req any] struct {
 	// BlockCondition is what to block on. Leave it empty to only enrich the
 	// request and leave the decision to your own code.
 	BlockCondition Conditions
-	// FailClosed blocks when the lookup itself fails. Defaults to false, so
-	// our outage does not become yours.
+	// FailClosed blocks when the lookup itself fails, a capped one included.
+	// Defaults to false, so our outage does not become yours.
 	FailClosed bool
 	// OnMissingField says what to do when the condition names a member your
 	// plan does not serve. Defaults to warning once.
 	OnMissingField MissingFieldAction
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
-	// Logger receives the warnings. Defaults to slog.Default().
+	// Logger receives the warnings, and the error a capped lookup logs.
+	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
 	// when it names a crawler, and never refuses a request whose answer's
@@ -121,6 +129,11 @@ type Core[Req any] struct {
 	skip           func(Req) bool
 	agents         *agentLedger
 	warn           func(string)
+	logger         *slog.Logger
+	now            func() time.Time
+
+	cappedMu sync.Mutex
+	cappedAt time.Time
 }
 
 // New builds a Core, or refuses a condition that could never be what anyone
@@ -187,6 +200,8 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 		skip:           options.Skip,
 		agents:         agents,
 		warn:           onceEach(func(message string) { logger.Warn(message) }),
+		logger:         logger,
+		now:            time.Now,
 	}, nil
 }
 
@@ -197,7 +212,8 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 //
 // The error return is a MISCONFIGURATION - a condition naming a member the plan
 // does not serve, with OnMissingField set to error. A failed LOOKUP is not an
-// error here: it lands on Lookup.Err and the request is let through.
+// error here: it lands on Lookup.Err and the request is let through, unless
+// FailClosed is set. A capped answer is a failed lookup.
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -238,6 +254,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	result, err := c.client.Lookup(lookupCtx, ip, options...)
 	if err != nil {
+		c.reportCapped(ctx, err)
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed}, nil
 	}
 	if len(c.condition) > 0 {
@@ -264,6 +281,26 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		Result:  result,
 		Blocked: len(c.condition) > 0 && !verified && Matches(c.condition, result),
 	}, nil
+}
+
+// reportCapped logs a capped lookup at error level, naming quota_exceeded, at
+// most once a minute: with no answer to check, every request passes unchecked
+// and this is the one signal that says so.
+func (c *Core[Req]) reportCapped(ctx context.Context, err error) {
+	var apiErr *vpndetection.Error
+	if !errors.As(err, &apiErr) || apiErr.Result == nil {
+		return
+	}
+	c.cappedMu.Lock()
+	now := c.now()
+	logged := !c.cappedAt.IsZero() && now.Sub(c.cappedAt) < cappedLogEvery
+	if !logged {
+		c.cappedAt = now
+	}
+	c.cappedMu.Unlock()
+	if !logged {
+		c.logger.ErrorContext(ctx, "vpndetection: lookup failed with quota_exceeded: "+apiErr.Message)
+	}
 }
 
 func (c *Core[Req]) reportMissing(result *vpndetection.Result, sentNoAgent bool) error {

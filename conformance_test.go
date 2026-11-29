@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestIsBogonMatchesTheCanonicalRanges(t *testing.T) {
@@ -126,8 +127,16 @@ func TestLookupPreservesAbsentVersusFalseAcrossEveryPlanShape(t *testing.T) {
 			client := newTestClient(t, stub)
 
 			result, err := client.Lookup(t.Context(), wire.IP)
-			if err != nil {
+			if c.Expect.Raises != nil {
+				result = assertRaised(t, result, err, *c.Expect.Raises)
+				if stub.count() != 1 {
+					t.Errorf("issued %d request(s), want 1: a capped answer is never retried", stub.count())
+				}
+			} else if err != nil {
 				t.Fatalf("Lookup: %v", err)
+			}
+			if result == nil {
+				return
 			}
 
 			if result.IP != c.Expect.IP {
@@ -148,9 +157,38 @@ func TestLookupPreservesAbsentVersusFalseAcrossEveryPlanShape(t *testing.T) {
 			for name, want := range c.Expect.Members {
 				assertObject(t, result, name, want)
 			}
+			for _, path := range c.Expect.HeldAbsent {
+				assertHeldAbsent(t, result, path)
+			}
 		})
 	}
 }
+
+// A capped lookup is an error, and the error carries the answer, typed as the
+// call's own, so a catch still has the basics.
+func assertRaised(t *testing.T, result *Result, err error, want corpusRaises) *Result {
+	t.Helper()
+	var apiErr *Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("Lookup = %+v, %v, want a *vpndetection.Error", result, err)
+	}
+	if string(apiErr.Kind) != want.Kind || apiErr.Retryable() != want.Retryable || apiErr.StatusCode != want.Status {
+		t.Errorf("error = %s retryable %v status %d, want %s retryable %v status %d",
+			apiErr.Kind, apiErr.Retryable(), apiErr.StatusCode, want.Kind, want.Retryable, want.Status)
+	}
+	if apiErr.Message != cappedMessage {
+		t.Errorf("Message = %q, want %q", apiErr.Message, cappedMessage)
+	}
+	if result != nil {
+		t.Errorf("a raised call returned the answer %+v beside its error", result.LookupResponse)
+	}
+	if apiErr.Result == nil || !BoolValue(apiErr.Result.CapReached) {
+		t.Fatalf("Error.Result = %+v, want the answer, with cap_reached true", apiErr.Result)
+	}
+	return apiErr.Result
+}
+
+const cappedMessage = "the organization's lookups with every field are used; this answer has the basics"
 
 func TestA429IsClassifiedByRetryAfterNotByItsStatus(t *testing.T) {
 	for _, c := range corpus(t).Errors {
@@ -241,8 +279,102 @@ func TestOneBadAddressDoesNotLoseTheRestOfTheBatch(t *testing.T) {
 			t.Errorf("%s: Kind = %q, want %q", ip, apiErr.Kind, want)
 		}
 	}
-	if good := got["1.1.1.1"]; good.Err != nil || good.Result.IsVpn {
+	if good := got["1.1.1.1"]; good.Err != nil || BoolValue(good.Result.IsVpn) {
 		t.Errorf("the good address should still have answered, got %+v", good)
+	}
+}
+
+// A capped entry is that address's error, as a failing address's is, and the
+// batch returns with the other entries answered.
+func TestACappedBatchEntryIsThatEntrysError(t *testing.T) {
+	c := batchCase(t, "a-capped-entry-is-that-entrys-error")
+	stub := newStub(servedRoutes(c))
+	client := newTestClient(t, stub)
+
+	got, err := client.LookupBatch(t.Context(), c.Input)
+	if err != nil {
+		t.Fatalf("LookupBatch: %v", err)
+	}
+	assertKeys(t, got, c.Expect.Keys)
+	assertCappedEntries(t, got, c)
+	for _, ip := range c.Input {
+		if !slices.Contains(c.Expect.ErrorKeys, ip) && (got[ip].Err != nil || got[ip].Result == nil) {
+			t.Errorf("%s = %+v, want its answer", ip, got[ip])
+		}
+	}
+	if stub.count() != *c.Expect.HTTPRequests {
+		t.Errorf("issued %d request(s), want %d: nothing is retried", stub.count(), *c.Expect.HTTPRequests)
+	}
+}
+
+// The cache keeps a capped answer a minute at most and raises on every hit,
+// from a lookup and from a batch entry alike.
+func TestACappedAnswerRaisesAgainFromTheCache(t *testing.T) {
+	c := batchCase(t, "a-capped-answer-raises-again-from-cache")
+	for _, how := range []string{"Lookup", "LookupBatch"} {
+		t.Run(how, func(t *testing.T) {
+			stub := newStub(servedRoutes(c))
+			client := newTestClient(t, stub)
+			ip := c.Input[0]
+			for range c.Repeat {
+				if how == "Lookup" {
+					result, err := client.Lookup(t.Context(), ip)
+					assertRaised(t, result, err, corpusRaises{
+						Kind: c.Expect.ErrorKinds[ip], Retryable: false, Status: http.StatusOK,
+					})
+					continue
+				}
+				got, err := client.LookupBatch(t.Context(), c.Input)
+				if err != nil {
+					t.Fatalf("LookupBatch: %v", err)
+				}
+				var apiErr *Error
+				if !errors.As(got[ip].Err, &apiErr) || string(apiErr.Kind) != c.Expect.ErrorKinds[ip] ||
+					apiErr.Result == nil || got[ip].Result != nil {
+					t.Errorf("%s = %+v, want that entry's quota_exceeded with its answer", ip, got[ip])
+				}
+			}
+			if stub.count() != *c.Expect.HTTPRequests {
+				t.Errorf("issued %d request(s), want %d: every call after the first is a cache hit",
+					stub.count(), *c.Expect.HTTPRequests)
+			}
+			held, ok := client.cache.lru.Peek(answerKey{ip: ip})
+			if !ok {
+				t.Fatal("the capped answer was not cached")
+			}
+			limit := time.Duration(c.Expect.MaxTTLSeconds) * time.Second
+			if life := time.Until(held.expires); life > limit {
+				t.Errorf("the capped answer is held %s, want at most %s", life, limit)
+			}
+		})
+	}
+}
+
+func servedRoutes(c corpusBatch) map[string]stubRoute {
+	routes := make(map[string]stubRoute, len(c.Served))
+	for ip, body := range c.Served {
+		routes[ip] = stubRoute{body: body}
+	}
+	return routes
+}
+
+func assertCappedEntries(t *testing.T, got map[string]BatchResult, c corpusBatch) {
+	t.Helper()
+	for _, ip := range c.Expect.ErrorKeys {
+		var apiErr *Error
+		if !errors.As(got[ip].Err, &apiErr) {
+			t.Errorf("%s should carry its own error, got %v", ip, got[ip].Err)
+			continue
+		}
+		if string(apiErr.Kind) != c.Expect.ErrorKinds[ip] || apiErr.Retryable() != c.Expect.ErrorRetryable[ip] ||
+			apiErr.StatusCode != c.Expect.ErrorStatus[ip] || apiErr.Message != cappedMessage {
+			t.Errorf("%s: error = %v retryable %v, want %s retryable %v status %d", ip, apiErr, apiErr.Retryable(),
+				c.Expect.ErrorKinds[ip], c.Expect.ErrorRetryable[ip], c.Expect.ErrorStatus[ip])
+		}
+		if got[ip].Result != nil || apiErr.Result == nil || apiErr.Result.IP != c.Expect.ErrorResultIP[ip] {
+			t.Errorf("%s: result = %+v, error's result = %+v, want only the error's, for %s",
+				ip, got[ip].Result, apiErr.Result, c.Expect.ErrorResultIP[ip])
+		}
 	}
 }
 
@@ -413,20 +545,46 @@ func assertAbsent(t *testing.T, result *Result, wire string) {
 	t.Helper()
 	field := wireField(t, result, wire)
 	if field.Kind() != reflect.Ptr {
-		// A member held at its public type (is_vpn, a bool) reads its empty
-		// value, and the result records that the wire left it out.
-		if !field.IsZero() {
-			t.Errorf("%s is held at its public type, so an absent one must read %v, not %v",
-				wire, reflect.Zero(field.Type()).Interface(), field.Interface())
-		}
-		if !slices.Contains(result.unserved, wire) {
-			t.Errorf("%s is not optional and the answer left it out, so unserved %v must name it", wire, result.unserved)
-		}
+		t.Errorf("%s is a %s, want a pointer, nil when the answer leaves it out", wire, field.Type())
 		return
 	}
 	if !field.IsNil() {
 		t.Errorf("%s must be ABSENT, not %v", wire, field.Elem().Interface())
 	}
+}
+
+// A held member, one whose absence once read as a value (is_vpn false, an
+// empty AS type), is the language's absence at any depth.
+func assertHeldAbsent(t *testing.T, result *Result, path string) {
+	t.Helper()
+	value := reflect.ValueOf(result.LookupResponse)
+	for _, step := range strings.Split(path, ".") {
+		if value.Kind() == reflect.Ptr {
+			if value.IsNil() {
+				t.Errorf("%s: the object holding %s is absent", path, step)
+				return
+			}
+			value = value.Elem()
+		}
+		field, ok := fieldByWire(value, step)
+		if !ok {
+			t.Fatalf("%s: no member tagged %q", path, step)
+		}
+		value = field
+	}
+	if value.Kind() != reflect.Ptr || !value.IsNil() {
+		t.Errorf("%s = %v (%s), want a nil pointer: absent, never false or empty", path, value.Interface(), value.Type())
+	}
+}
+
+func fieldByWire(value reflect.Value, wire string) (reflect.Value, bool) {
+	for i := range value.NumField() {
+		tag, _, _ := strings.Cut(value.Type().Field(i).Tag.Get("json"), ",")
+		if tag == wire {
+			return value.Field(i), true
+		}
+	}
+	return reflect.Value{}, false
 }
 
 func assertEmptyObject(t *testing.T, result *Result, wire string) {
@@ -458,18 +616,6 @@ func assertObject(t *testing.T, result *Result, wire string, want json.RawMessag
 	if err := json.Unmarshal(want, &wantAny); err != nil {
 		t.Fatalf("%s fixture: %v", wire, err)
 	}
-	// A member the answer left out reads as its empty value at the public type
-	// it keeps (asn.type, a string), which the result records as unserved.
-	if object, ok := gotAny.(map[string]any); ok {
-		for _, path := range result.unserved {
-			if member, ok := strings.CutPrefix(path, wire+"."); ok {
-				if object[member] != "" {
-					t.Errorf("%s is held at its public type, so an absent one must read empty, not %v", path, object[member])
-				}
-				delete(object, member)
-			}
-		}
-	}
 	if !reflect.DeepEqual(gotAny, wantAny) {
 		t.Errorf("%s = %s, want %s", wire, got, want)
 	}
@@ -491,15 +637,11 @@ func assertKeys(t *testing.T, got map[string]BatchResult, want []string) {
 // actually serves rather than whatever the generator called them.
 func wireField(t *testing.T, result *Result, wire string) reflect.Value {
 	t.Helper()
-	value := reflect.ValueOf(result.LookupResponse)
-	for i := range value.NumField() {
-		tag, _, _ := strings.Cut(value.Type().Field(i).Tag.Get("json"), ",")
-		if tag == wire {
-			return value.Field(i)
-		}
+	field, ok := fieldByWire(reflect.ValueOf(result.LookupResponse), wire)
+	if !ok {
+		t.Fatalf("LookupResponse has no field tagged %q", wire)
 	}
-	t.Fatalf("LookupResponse has no field tagged %q", wire)
-	return reflect.Value{}
+	return field
 }
 
 func batchCase(t *testing.T, name string) corpusBatch {
@@ -602,7 +744,16 @@ type corpusExpect struct {
 	Present      map[string]bool            `json:"present"`
 	Absent       []string                   `json:"absent"`
 	EmptyPresent []string                   `json:"emptyPresent"`
+	Raises       *corpusRaises              `json:"raises"`
+	HeldAbsent   []string                   `json:"heldAbsent"`
 	Members      map[string]json.RawMessage `json:"-"`
+}
+
+// What a capped lookup raises.
+type corpusRaises struct {
+	Kind      string `json:"kind"`
+	Retryable bool   `json:"retryable"`
+	Status    int    `json:"status"`
 }
 
 func (e *corpusExpect) UnmarshalJSON(raw []byte) error {
@@ -611,7 +762,7 @@ func (e *corpusExpect) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	var err error
-	e.Members, err = membersBeyond(raw, "ip", "isBogon", "present", "absent", "emptyPresent")
+	e.Members, err = membersBeyond(raw, "ip", "isBogon", "present", "absent", "emptyPresent", "raises", "heldAbsent")
 	return err
 }
 
@@ -630,13 +781,19 @@ type corpusBatch struct {
 	Name   string   `json:"name"`
 	Input  []string `json:"input"`
 	Repeat int      `json:"repeat"`
+	// The body each address is answered with, where a case serves its own.
+	Served map[string]json.RawMessage `json:"served"`
 	Expect struct {
-		Keys         []string          `json:"keys"`
-		HTTPRequests *int              `json:"httpRequests"`
-		BogonKeys    []string          `json:"bogonKeys"`
-		ErrorKeys    []string          `json:"errorKeys"`
-		KeyCount     int               `json:"keyCount"`
-		ErrorKinds   map[string]string `json:"errorKinds"`
+		Keys           []string          `json:"keys"`
+		HTTPRequests   *int              `json:"httpRequests"`
+		BogonKeys      []string          `json:"bogonKeys"`
+		ErrorKeys      []string          `json:"errorKeys"`
+		KeyCount       int               `json:"keyCount"`
+		ErrorKinds     map[string]string `json:"errorKinds"`
+		ErrorRetryable map[string]bool   `json:"errorRetryable"`
+		ErrorStatus    map[string]int    `json:"errorStatus"`
+		ErrorResultIP  map[string]string `json:"errorResultIp"`
+		MaxTTLSeconds  int               `json:"maxTtlSeconds"`
 	} `json:"expect"`
 }
 
