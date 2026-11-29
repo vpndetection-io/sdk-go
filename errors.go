@@ -18,8 +18,9 @@ import (
 // not help until the window rolls over or the limit is raised. The header is
 // the only thing that distinguishes them.
 //
-// KindQuotaExceeded is also what an answer with CapReached true raises, with
-// status 200 and the answer as Error.Result.
+// KindQuotaExceeded is also what an answer with CapReached true raises, as a
+// *CappedError with status 200 that unwraps to an *Error carrying the answer as
+// Error.Result.
 type ErrorKind string
 
 const (
@@ -103,16 +104,49 @@ func errorFromResponse(status int, header http.Header, body []byte) *Error {
 	return &Error{Kind: KindServerError, Message: message, StatusCode: status}
 }
 
+// CappedError is what a lookup returns for an answer whose CapReached is true:
+// the organization's lookups with every field are used, and the answer has the
+// basics. The API keeps answering such a key, so without this error a program
+// would run on, reading answers without the fields it was built on.
+//
+// It unwraps to an *Error of KindQuotaExceeded, status 200, never retried, whose
+// Result is the same answer, so errors.As finds either one. No option turns it
+// off.
+type CappedError struct {
+	// Result is the answer the API gave, the basics, as the call would have
+	// returned it.
+	Result *Result
+
+	err *Error
+}
+
+func (e *CappedError) Error() string {
+	return e.err.Error()
+}
+
+// Retryable is always false: a retry is answered the same until the
+// organization's day, plan or cap changes.
+func (e *CappedError) Retryable() bool {
+	return false
+}
+
+func (e *CappedError) Unwrap() error {
+	return e.err
+}
+
 // What every answer with CapReached true raises, whether it came fresh or from
 // the cache: the organization's allowance for full answers is used, and a
 // caller reading the basics as if they were the whole answer would run on
 // without noticing.
-func cappedAnswer(result *Result) *Error {
-	return &Error{
-		Kind:       KindQuotaExceeded,
-		Message:    "the organization's lookups with every field are used; this answer has the basics",
-		StatusCode: http.StatusOK,
-		Result:     result,
+func cappedAnswer(result *Result) *CappedError {
+	return &CappedError{
+		Result: result,
+		err: &Error{
+			Kind:       KindQuotaExceeded,
+			Message:    "the organization's lookups with every field are used; this answer has the basics",
+			StatusCode: http.StatusOK,
+			Result:     result,
+		},
 	}
 }
 

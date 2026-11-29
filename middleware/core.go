@@ -51,7 +51,7 @@ type Lookup struct {
 	Result *vpndetection.Result
 	// Err is why the lookup failed. Nil when it succeeded. A capped lookup, one
 	// answered with the basics because the organization's lookups with every
-	// field are used, is a failed one: a quota_exceeded Error, which fails open
+	// field are used, is a failed one: a quota_exceeded error, which fails open
 	// with nothing attached and is logged at error level at most once a minute.
 	Err error
 	// Blocked reports whether the condition matched. Always false when no

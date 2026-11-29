@@ -8,8 +8,8 @@
 // free API key answers your organization's first lookups each day with every
 // field. Once those are used, or a paid key's quota or overage cap is, an
 // answer has only the basics and carries cap_reached true: the call returns it
-// as a quota_exceeded error whose Result is that answer. The Data plan answers
-// every field on every lookup. A batch needs a paid plan.
+// as a *CappedError, a quota_exceeded error whose Result is that answer. The
+// Data plan answers every field on every lookup. A batch needs a paid plan.
 package vpndetection
 
 import (
@@ -138,9 +138,9 @@ func New(opts ...Option) (*Client, error) {
 // agent's. A bogon's answer carries no UserAgent verdict.
 //
 // An answer with CapReached true, fresh or cached, is returned as a
-// KindQuotaExceeded *Error carrying it as Error.Result, never retried: the
-// organization's lookups with every field are used, and the answer has the
-// basics.
+// *CappedError carrying it as Result, never retried: the organization's lookups
+// with every field are used, and the answer has the basics. It unwraps to a
+// KindQuotaExceeded *Error.
 func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*Result, error) {
 	return raiseCapped(c.lookup(ctx, ip, opts))
 }
@@ -263,8 +263,8 @@ func (c *Client) myIP(ctx context.Context, opts []LookupOption) (*Result, error)
 // address and its agent together, as Lookup's is.
 //
 // An entry answered with CapReached true is that address's error, as Lookup
-// raises it: KindQuotaExceeded, carrying the answer as Error.Result, and the
-// other entries still answer.
+// raises it: a *CappedError carrying the answer, and the other entries still
+// answer.
 func (c *Client) LookupBatch(
 	ctx context.Context, ips []string, opts ...BatchOption,
 ) (map[string]BatchResult, error) {

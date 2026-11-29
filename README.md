@@ -30,12 +30,12 @@ if err != nil {
 }
 
 result, err := client.Lookup(ctx, "45.83.91.1")
-var quota *vpndetection.Error
-if errors.As(err, &quota) && quota.Result != nil {
-    // The organization's lookups with every field are used: quota.Result has
+var capped *vpndetection.CappedError
+if errors.As(err, &capped) {
+    // The organization's lookups with every field are used: capped.Result has
     // the basics, with no IsVpn and no Asn.Type. Catching it is how you carry on.
-    log.Println(quota.Message)
-    result, err = quota.Result, nil
+    log.Println(capped)
+    result, err = capped.Result, nil
 }
 if err != nil {
     log.Fatal(err)
@@ -204,14 +204,14 @@ Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are no
 
 ### A capped answer
 
-When your organization's lookups with every field are used (a free key's for the UTC day, a paid key's quota with overage off, or its overage cap), the API keeps answering with the basics and `cap_reached` true, and an integration reading it would run on without the fields it was built on. So every answer with `CapReached` true is returned as an error, never retried: kind `quota_exceeded`, `Retryable()` false, `StatusCode` 200, the message `the organization's lookups with every field are used; this answer has the basics`, and the answer itself as `Error.Result`, so a catch still has the basics. No option turns it off. It applies to `Lookup`, `MyIP` with a key and each `LookupBatch` entry, fresh or cached; a batch entry's value is that error, as a failing address's is, and the batch returns. A private address and an answer without a key never raise it.
+When your organization's lookups with every field are used (a free key's for the UTC day, a paid key's quota with overage off, or its overage cap), the API keeps answering with the basics and `cap_reached` true, and an integration reading it would run on without the fields it was built on. So every answer with `CapReached` true is returned as a `*vpndetection.CappedError`, never retried, whose `Result` is the answer, so a catch still has the basics. It unwraps to a `*vpndetection.Error` of kind `quota_exceeded`, `Retryable()` false, `StatusCode` 200, the message `the organization's lookups with every field are used; this answer has the basics` and the same answer as `Error.Result`, so `errors.As` into either one finds it. No option turns it off. It applies to `Lookup`, `MyIP` with a key and each `LookupBatch` entry, fresh or cached; a batch entry's value is that error, as a failing address's is, and the batch returns. A private address and an answer without a key never raise it. A `quota_exceeded` from a 429 is a bare `*vpndetection.Error` with no answer.
 
 ```go
 results, err := client.LookupBatch(ctx, ips)
 for ip, entry := range results {
-    var quota *vpndetection.Error
-    if errors.As(entry.Err, &quota) && quota.Result != nil {
-        fmt.Println(ip, "basics only:", quota.Result.IP)
+    var capped *vpndetection.CappedError
+    if errors.As(entry.Err, &capped) {
+        fmt.Println(ip, "basics only:", capped.Result.IP)
     }
 }
 ```
