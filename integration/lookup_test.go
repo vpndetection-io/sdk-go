@@ -34,9 +34,9 @@ func TestALookupWithoutAKeyAnswersIPAndIsVpnAtTheLeast(t *testing.T) {
 	t.Logf("testing against %s", staging)
 }
 
-// The AS's type and is_bot are a paid plan's, which the API serves to Unlimited
-// until it stops: either way the answer is read, a type that was not served
-// reads empty, and is_bot is nil unless the wire carried it.
+// The AS's type and is_bot are a paid plan's: either way the answer is read, a
+// type that was not served reads empty, and is_bot is nil unless the wire
+// carried it.
 func TestAKeylessAnswerIsReadWhetherOrNotItCarriesTheASsTypeOrIsBot(t *testing.T) {
 	f := answerFor(t, unauthRung())
 
@@ -89,6 +89,11 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 			continue
 		}
 		lower := tierFields(below.raw)
+		// The free rung's basics, past its organization's full answers for the
+		// day, carry no is_vpn, which every rung under it serves.
+		if r.tier == "free" && spent(f.raw) {
+			delete(lower, "is_vpn")
+		}
 		for field := range lower {
 			if _, ok := fields[field]; !ok {
 				t.Errorf("%s drops %s, which %s serves", r.tier, field, below.rung.tier)
@@ -100,35 +105,44 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 			t.Errorf("%s answers %d field(s) and %s answers %d, so it is no wider",
 				r.tier, len(fields), below.rung.tier, len(lower))
 		}
-		if r.tier != "trial" {
+		if r.tier != "free" {
 			below = f
 		}
 	}
 }
 
-func TestAFreePlanKeysAnswerIsAPaidOneOrUnlimitedsAndSaysWhich(t *testing.T) {
-	if reason := trialRung().skipReason(); reason != "" {
+func TestAFreePlanKeysAnswerIsFullOrTheBasicsAndSaysWhich(t *testing.T) {
+	if reason := freeRung().skipReason(); reason != "" {
 		t.Skip(reason)
 	}
-	raw := answerFor(t, trialRung()).raw
+	f := answerFor(t, freeRung())
+	raw := f.raw
 
 	expired, ok := raw["trial_expired"].(bool)
 	if !ok {
 		t.Fatalf("a free-plan key's answer carries trial_expired %v, want a boolean", raw["trial_expired"])
 	}
-	// The organization's trial of every field is answered in full, and the
-	// lookups past it as Unlimited's: which half a run sees depends on how much
-	// of the trial the other runs have used.
+	// The organization's first lookups each UTC day are answered in full, and
+	// the lookups past them with the basics: which half a run sees depends on
+	// how many lookups the other runs have used that day.
 	if _, hosting := raw["is_hosting"]; hosting == expired {
 		t.Errorf("is_hosting served: %v, trial_expired: %v; one must be the other's opposite", hosting, expired)
+	}
+	// is_vpn is in every full answer; the basics carry it only if the API serves
+	// it, and a result reads false where the wire left it out.
+	if _, vpn := raw["is_vpn"]; !vpn && !expired {
+		t.Errorf("a full answer (trial_expired false) carries no is_vpn")
+	}
+	if got := vpndetection.BoolValue(f.result.TrialExpired); got != expired {
+		t.Errorf("the result reads trial_expired %v, the wire served %v", got, expired)
 	}
 }
 
 func TestAFreePlanKeysBatchOfTwoIsRefusedAsABadRequestOnce(t *testing.T) {
-	if reason := trialRung().skipReason(); reason != "" {
+	if reason := freeRung().skipReason(); reason != "" {
 		t.Skip(reason)
 	}
-	client, rec := clientFor(t, trialRung())
+	client, rec := clientFor(t, freeRung())
 
 	got, err := client.LookupBatch(t.Context(), []string{probe, "8.8.8.8"})
 	if err != nil {
@@ -154,10 +168,10 @@ func TestAFreePlanKeysBatchOfTwoIsRefusedAsABadRequestOnce(t *testing.T) {
 }
 
 func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
-	if reason := trialRung().skipReason(); reason != "" {
+	if reason := freeRung().skipReason(); reason != "" {
 		t.Skip(reason)
 	}
-	client, rec := clientFor(t, trialRung())
+	client, rec := clientFor(t, freeRung())
 
 	got, err := client.LookupBatch(t.Context(), []string{probe})
 	if err != nil {
@@ -209,7 +223,10 @@ func TestAFieldAHigherTierServesIsAbsentOnALowerOneNeverFalse(t *testing.T) {
 				continue
 			}
 			value, served := servedField(t, lower.result, field)
-			if !value.IsValid() || !served {
+			// A member held at its public type (is_vpn, a bool) cannot be nil:
+			// it reads false where the wire left it out, which the offline corpus
+			// pins, so only a pointer says absent here.
+			if !value.IsValid() || !served || value.Kind() != reflect.Ptr {
 				continue
 			}
 			t.Errorf("%s is not in the %s plan, so the result must not read as %v",

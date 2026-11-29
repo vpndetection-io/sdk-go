@@ -67,8 +67,7 @@ var bareFlags = []string{"is_anycast"}
 // An object with no flag above it. Where the plan answers it, every key is
 // present, empty where no record covers the address.
 var sharedObjects = map[string]detail{
-	// The AS's type is a paid plan's: served today without a key, and about to
-	// stop, so it is accepted present or absent.
+	// The AS's type is a paid plan's, so it is accepted present or absent.
 	"asn":     {required: []string{"asn", "name", "domain", "prefix", "country", "rpki_status"}, optional: []string{"type"}},
 	"company": {required: []string{"name", "domain", "type", "country"}},
 	"abuse":   {required: []string{"email", "name", "phone", "address", "country", "network", "validated", "unvalidated_since"}},
@@ -167,18 +166,34 @@ func assertServedByTier(t *testing.T, f *fixture) {
 	assertShape(t, f.rung.tier, f.result, f.raw)
 }
 
+// Reports whether an answer is a free key's past its organization's full
+// answers for the day, the basics, which trial_expired true marks.
+func spent(raw map[string]any) bool {
+	expired, _ := raw["trial_expired"].(bool)
+	return expired
+}
+
 // Holds on every plan: presence is the plan, the value is the answer.
 func assertShape(t *testing.T, tier string, r *vpndetection.Result, raw map[string]any) {
 	t.Helper()
 	if _, ok := raw["ip"].(string); !ok {
 		t.Errorf("%s: ip is %v, want a string", tier, raw["ip"])
 	}
-	served, ok := raw["is_vpn"].(bool)
-	if !ok {
-		t.Fatalf("%s: is_vpn is %v, and it is on every plan", tier, raw["is_vpn"])
-	}
-	if r.IsVpn != served {
-		t.Errorf("%s: is_vpn was %v on the wire and %v on the result", tier, served, r.IsVpn)
+	// is_vpn is on every answer but a free key's past its organization's full
+	// answers for the day, which says so with trial_expired true; the result
+	// reads false where the wire left it out.
+	if value, present := raw["is_vpn"]; present {
+		served, ok := value.(bool)
+		if !ok {
+			t.Fatalf("%s: is_vpn is %v, want a boolean", tier, value)
+		}
+		if r.IsVpn != served {
+			t.Errorf("%s: is_vpn was %v on the wire and %v on the result", tier, served, r.IsVpn)
+		}
+	} else if !spent(raw) {
+		t.Errorf("%s: is_vpn is absent, and trial_expired is not true", tier)
+	} else if r.IsVpn {
+		t.Errorf("%s: is_vpn is absent from the wire and the result reads true", tier)
 	}
 
 	for name, spec := range members {
@@ -302,8 +317,8 @@ func servedField(t *testing.T, r *vpndetection.Result, wire string) (reflect.Val
 	return reflect.Value{}, false
 }
 
-// Reads a flag whether or not the plan made it optional: is_vpn is on every
-// plan and so is a plain bool, while the other seven are pointers.
+// Reads a flag whether or not the plan made it optional: is_vpn is a plain bool,
+// while the other seven are pointers.
 func boolOf(flag reflect.Value) bool {
 	if flag.Kind() == reflect.Ptr {
 		return flag.Elem().Bool()
