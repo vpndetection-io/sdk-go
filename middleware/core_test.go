@@ -219,11 +219,11 @@ func TestAnIsBotConditionIsReportedWhereTheAnswerLeavesItOut(t *testing.T) {
 	}
 }
 
-// A Result built by hand was served in full, so its type reads as the value it
-// holds and a condition on it decides.
-func TestAResultBuiltByHandHasItsASsTypeServed(t *testing.T) {
+// A Result built by hand with a type carries it, so a condition on it decides.
+func TestAResultBuiltByHandWithAnASTypeCarriesIt(t *testing.T) {
+	hosting := "hosting"
 	result := &vpndetection.Result{LookupResponse: vpndetection.LookupResponse{
-		Asn: &vpndetection.Asn{Type: "hosting"},
+		Asn: &vpndetection.Asn{Type: &hosting},
 	}}
 	conditions := middleware.Conditions{{"asn": middleware.BlockCondition{"type": "hosting"}}}
 	if !middleware.Matches(conditions, result) {
@@ -234,17 +234,14 @@ func TestAResultBuiltByHandHasItsASsTypeServed(t *testing.T) {
 	}
 }
 
-// A free-plan key's answer past its organization's full answers for the day:
-// the basics, with no is_vpn and no type in its AS.
+// An answer with no is_vpn and no type in its AS, and no cap_reached.
 const freeKeyBasicsBody = `{"ip":"9.9.9.9","is_relay":false,"is_tor":false,"is_anycast":false,` +
 	`"asn":{"asn":19281,"name":"Quad9","domain":"quad9.net","prefix":"9.9.9.0/24",` +
-	`"country":"US","rpki_status":"valid"},"trial_expired":true}`
+	`"country":"US","rpki_status":"valid"}}`
 
-// A condition on is_vpn, which the basics leave out, is reported as a plan gap
-// and never matches: is_vpn reads false there, so a condition naming true would
-// pass quietly if the answer's silence were read as a value. The cached
-// answer says the same.
-func TestAnIsVpnConditionIsReportedWhereTheDaysFullAnswersAreSpent(t *testing.T) {
+// A condition on is_vpn, which such an answer leaves out, is reported as a plan
+// gap and never matches. The cached answer says the same.
+func TestAnIsVpnConditionIsReportedWhereTheAnswerLeavesItOut(t *testing.T) {
 	var requests atomic.Int32
 	client, err := vpndetection.New(vpndetection.WithBaseURL(serves(t, freeKeyBasicsBody, &requests).URL))
 	if err != nil {

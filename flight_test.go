@@ -83,7 +83,7 @@ func TestASharedFailureReachesEveryWaiterAndIsNotCached(t *testing.T) {
 	stub.routes["45.83.91.1"] = stubRoute{body: map[string]any{"ip": "45.83.91.1", "is_vpn": true}}
 	stub.mu.Unlock()
 	result, err := client.Lookup(t.Context(), "45.83.91.1")
-	if err != nil || !result.IsVpn {
+	if err != nil || !BoolValue(result.IsVpn) {
 		t.Fatalf("asked again: %v %v", result, err)
 	}
 	if n := stub.count(); n != 2 {

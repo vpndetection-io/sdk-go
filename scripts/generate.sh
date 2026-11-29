@@ -17,7 +17,7 @@ GENERATOR="${GENERATOR:-github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
 go run "$GENERATOR" -config oapi-codegen.yaml spec/openapi.yaml
 
-# overlay.yaml holds the public types a minor may not change (Asn.Asn an int,
+# overlay.yaml holds the public types the pin would change (Asn.Asn an int,
 # Asn.Country and Asn.RpkiStatus pointers, SatelliteDetail.Asn an *int), read
 # from the pin through oapi-codegen.yaml, and fails here once it is stale.
 gofmt -l internal/api

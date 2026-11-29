@@ -30,7 +30,7 @@ func TestLiveLookup(t *testing.T) {
 	}
 	t.Logf("45.83.91.1: IsVpn=%v IsBogon=%v IsHosting=%v Vpn=%+v",
 		vpn.IsVpn, vpn.IsBogon, vpn.IsHosting, vpn.Vpn)
-	if !vpn.IsVpn {
+	if !BoolValue(vpn.IsVpn) {
 		t.Error("45.83.91.1 should be VPN infrastructure")
 	}
 
@@ -40,7 +40,7 @@ func TestLiveLookup(t *testing.T) {
 	}
 	t.Logf("1.1.1.1: IsVpn=%v IsBogon=%v IsHosting=%v",
 		clean.IsVpn, clean.IsBogon, clean.IsHosting)
-	if clean.IsVpn {
+	if BoolValue(clean.IsVpn) {
 		t.Error("1.1.1.1 should not be VPN infrastructure")
 	}
 	if os.Getenv("VPNDETECTION_API_KEY") == "" && clean.IsHosting != nil {

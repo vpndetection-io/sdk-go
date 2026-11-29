@@ -1,4 +1,4 @@
-# Keeps the public types a v5 minor may not change, at generation time: the pin
+# Keeps the public types the pin would otherwise change, at generation time: the pin
 # in spec/ stays the published spec, and oapi-codegen reads it through these
 # edits. Applied strictly, so an action that matches nothing fails generation.
 #
@@ -10,28 +10,15 @@
 # SatelliteDetail.Asn stays an *int the same way. Spec 2026.11.23 gave the
 # first_seen and last_seen of the bot, SSH, SMTP, web, DNS resolver and
 # BitTorrent details format: date; they stay strings, each read as a day
-# (heldDates, decode.go). Spec 2026.11.26 took the AS's type out of Asn.required
-# (the free plan's answer carries none); generated as served, Asn.Type would
-# become a *string and every caller reading it would stop compiling. The update
-# below puts it back in required, which generates the string it was, and the
-# decoder accepts an answer without it (heldOptional, decode.go), reading it as
-# empty, while a type that is present is checked as any other. Drop the update
-# when the spec requires it again, and this file at v6. Spec 2026.11.28 took
-# is_vpn out of LookupResponse.required (a free key's answer past its
-# organization's full answers for the day carries none); it goes back in the
-# same way, so IsVpn stays a bool, absent reads false, and the decoder records
-# that the wire left it out (heldOptional, decode.go).
+# (heldDates, decode.go). VpnDetail.method is declared in the spec as never
+# returned, and is not generated.
 overlay: 1.0.0
 info:
-  title: Public types held at their v5 shape
+  title: Public types held at their v5 shape, and VpnDetail.method left out
   version: 1.0.0
 actions:
-  - target: $.components.schemas.Asn.required
-    update:
-      - type
-  - target: $.components.schemas.LookupResponse.required
-    update:
-      - is_vpn
+  - target: $.components.schemas.VpnDetail.properties.method
+    remove: true
   - target: $.components.schemas.Asn.required[?(@ == 'country')]
     remove: true
   - target: $.components.schemas.Asn.required[?(@ == 'rpki_status')]

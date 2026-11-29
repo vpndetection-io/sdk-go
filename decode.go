@@ -27,15 +27,14 @@ func decodeAnswer[T any](res *http.Response, err error) (*T, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer, _, ok := decodeComplete[T](body)
+	answer, ok := decodeComplete[T](body)
 	if !ok {
 		return nil, unreadable(res.StatusCode, "the response was not the answer this call returns")
 	}
 	return answer, nil
 }
 
-// Reads a lookup's answer as decodeAnswer reads any other, and keeps what it
-// left out of the members LookupResponse holds at a type that cannot say so.
+// Reads a lookup's answer as decodeAnswer reads any other.
 func decodeLookup(res *http.Response, err error) (*Result, error) {
 	body, err := answerBody(res, err)
 	if err != nil {
@@ -65,34 +64,33 @@ func answerBody(res *http.Response, err error) ([]byte, error) {
 
 // Decodes raw, one lookup's answer, as a Result.
 func lookupResult(raw []byte) (*Result, bool) {
-	answer, left, ok := decodeComplete[LookupResponse](raw)
+	answer, ok := decodeComplete[LookupResponse](raw)
 	if !ok {
 		return nil, false
 	}
-	return &Result{LookupResponse: *answer, IsBogon: BoolValue(answer.IsBogon), unserved: left}, true
+	return &Result{LookupResponse: *answer, IsBogon: BoolValue(answer.IsBogon)}, true
 }
 
-// Decodes raw as a T holding every member T requires, and names, by path, the
-// members of heldOptional it did not carry. The answer is decoded from the
-// value complete hands back, each date-time in the spelling time.Time reads, so
-// json.Number keeps every digit of a number on the way.
-func decodeComplete[T any](raw []byte) (*T, []string, bool) {
+// Decodes raw as a T holding every member T requires. The answer is decoded from
+// the value complete hands back, each date-time in the spelling time.Time reads,
+// so json.Number keeps every digit of a number on the way.
+func decodeComplete[T any](raw []byte) (*T, bool) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&value) != nil || decoder.Decode(new(any)) != io.EOF {
-		return nil, nil, false
+		return nil, false
 	}
 	value, ok := complete(reflect.TypeFor[T](), value)
 	if !ok {
-		return nil, nil, false
+		return nil, false
 	}
 	spelled, err := json.Marshal(value)
 	var answer T
 	if err != nil || json.Unmarshal(spelled, &answer) != nil {
-		return nil, nil, false
+		return nil, false
 	}
-	return &answer, unserved(reflect.TypeFor[T](), value, ""), true
+	return &answer, true
 }
 
 var (
@@ -100,25 +98,14 @@ var (
 	timeType    = reflect.TypeFor[time.Time]()
 )
 
-// The members the spec does not require that overlay.yaml keeps required, so a
-// v5 minor keeps their public types, by the Go type holding them: an answer
-// without the free plan's AS type reads it empty, and a free key's answer past
-// its day's full answers has no is_vpn, which reads false. An answer without
-// one is read; a member present is checked as any other, and is refused as a
-// number or null.
-var heldOptional = map[reflect.Type][]string{
-	reflect.TypeFor[Asn]():            {"type"},
-	reflect.TypeFor[LookupResponse](): {"is_vpn"},
-}
-
-// The members the spec requires that overlay.yaml generates as pointers, so a
-// v5 minor keeps their public types, by the Go type holding them. Each is still
+// The members the spec requires that overlay.yaml generates as pointers, so
+// their public types stay v5's, by the Go type holding them. Each is still
 // refused absent or null, as any required member is.
 var heldRequired = map[reflect.Type][]string{
 	reflect.TypeFor[Asn](): {"country", "rpki_status"},
 }
 
-// The spec's dates overlay.yaml keeps as v5's strings, read as Date reads
+// The spec's dates overlay.yaml keeps as strings, read as Date reads
 // ProxyDetail's days; through v5.20.0 any string was read.
 var heldDates = map[reflect.Type][]string{
 	reflect.TypeFor[BotDetail]():         {"first_seen", "last_seen"},
@@ -200,8 +187,7 @@ func complete(t reflect.Type, raw any) (any, bool) {
 				continue
 			}
 			value, present := object[name]
-			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty") &&
-				!slices.Contains(heldOptional[t], name)
+			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
 			if (required || held) && !present || held && value == nil {
 				return raw, false
@@ -237,33 +223,4 @@ func complete(t reflect.Type, raw any) (any, bool) {
 		}
 	}
 	return raw, true
-}
-
-// Names, by path, the members of heldOptional the decoded object raw, a t, did
-// not carry, looking inside each member that is an object too (asn.type).
-func unserved(t reflect.Type, raw any, prefix string) []string {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	object, ok := raw.(map[string]any)
-	if !ok || t.Kind() != reflect.Struct {
-		return nil
-	}
-	var left []string
-	for _, name := range heldOptional[t] {
-		if _, present := object[name]; !present {
-			left = append(left, prefix+name)
-		}
-	}
-	for i := range t.NumField() {
-		field := t.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if !field.IsExported() || name == "" || name == "-" {
-			continue
-		}
-		if member := field.Type; member.Kind() == reflect.Struct || member.Kind() == reflect.Pointer {
-			left = append(left, unserved(member, object[name], prefix+name+".")...)
-		}
-	}
-	return left
 }

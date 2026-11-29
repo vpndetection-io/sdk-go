@@ -11,15 +11,13 @@ import (
 // goroutine, and the process with it, after New returned.
 const minCacheTTL = 100 * time.Nanosecond
 
-// reducedTTL is the longest an answer past a free key's full answers for the
-// day, or past a paid key's overage cap, is cached.
-const reducedTTL = time.Minute
+// cappedTTL is the longest a capped answer is cached.
+const cappedTTL = time.Minute
 
-// answerCache holds each address's answer for the client's TTL. A reduced answer,
-// one past a free key's full answers for the day or past a reached cap, can
-// change as soon as the organization's day, plan or cap does, so it stays a
-// minute at most. It is still cached, or a busy process would send every repeat
-// of an address to the API.
+// answerCache holds each address's answer for the client's TTL. A capped answer
+// can change as soon as the organization's day, plan or cap does, so it stays a
+// minute at most. It is still cached, and raises again on every hit, or a busy
+// process would send every repeat of an address to the API.
 //
 // An answer is held under the address and the user agent sent with it: one
 // with an agent carries that agent's verdict, so it is kept apart from the
@@ -64,8 +62,8 @@ func (c *answerCache) Add(key answerKey, result Result) {
 }
 
 func (c *answerCache) lifeOf(result Result) time.Duration {
-	if BoolValue(result.TrialExpired) || BoolValue(result.CapReached) {
-		return min(c.ttl, reducedTTL)
+	if BoolValue(result.CapReached) {
+		return min(c.ttl, cappedTTL)
 	}
 	return c.ttl
 }

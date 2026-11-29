@@ -357,7 +357,7 @@ type Asn struct {
 	// Type The kind of network the AS runs: isp, hosting, education, government or business. On a paid plan.
 	//
 	// Example: hosting
-	Type string `json:"type"`
+	Type *string `json:"type,omitempty"`
 }
 
 // BatchLookupError Why one entry of a batch was not answered, as the single lookup would have reported it.
@@ -1082,11 +1082,12 @@ type LookupResponse struct {
 	// Bot Detail for `is_bot`. Empty when false. On a paid plan.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer to a key on a paid plan, and on no other: `false`
-	// while the answer has every field, `true` once its organization's
-	// overage cap is reached and the answer has the basics and `is_vpn`. Lookups
-	// answered past the cap are not billed; raising or removing the cap in
-	// Billing turns it `false` again.
+	// CapReached On every answer to a key, and on no other: `false` while the answer
+	// has every field, `true` once its organization's allowance is used
+	// and the answer has the basics: a free-plan key's full answers for
+	// the UTC day, or a paid key's quota or overage cap. A paid key's
+	// lookups answered past it are not billed, and raising or removing the
+	// cap in Billing turns it `false` again.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Carrier Detail for `is_carrier`. Empty when false. On a paid plan.
@@ -1176,7 +1177,7 @@ type LookupResponse struct {
 	// VPN dataset, so an unattributed range with no provider is still
 	// `true`. Absent from a free-plan key's answer past its day's full
 	// answers.
-	IsVpn bool `json:"is_vpn"`
+	IsVpn *bool `json:"is_vpn,omitempty"`
 
 	// IsWeb Whether a web server answered on the address, on port 80 or 443. On a paid plan.
 	IsWeb *bool `json:"is_web,omitempty"`
@@ -1213,11 +1214,6 @@ type LookupResponse struct {
 	// key. The tor dataset carries no provider, so `provider` and
 	// `provider_name` are always empty strings.
 	Tor *ClassDetail `json:"tor,omitempty"`
-
-	// TrialExpired On every answer to a key on the free plan, and on no other: `false`
-	// while its organization's lookups of the UTC day answer every field,
-	// `true` once those are used up and the answer has the basics.
-	TrialExpired *bool `json:"trial_expired,omitempty"`
 
 	// UserAgent When the request sent `user_agent`, with every field: the agent it
 	// names and whether this address bears it out. Absent otherwise.
@@ -1604,12 +1600,6 @@ type VpnDetail struct {
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
-
-	// Method Never returned since 2026-10-20: no plan is answered with the class of
-	// evidence an attribution rests on. Declared so that a client typed
-	// against it keeps compiling; read `confidence` instead.
-	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Method *string `json:"method,omitempty"`
 
 	// Provider The VPN provider's ID, or an empty string for an unattributed range.
 	//
@@ -2088,7 +2078,7 @@ type ClientInterface interface {
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
 	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+	// entries with the basics and `cap_reached` `true`, in `results`.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
 	// call carries `Retry-After` unless a lookup with no key is past its
@@ -2118,7 +2108,7 @@ type ClientInterface interface {
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
 	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+	// entries with the basics and `cap_reached` `true`, in `results`.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
 	// call carries `Retry-After` unless a lookup with no key is past its
@@ -2698,7 +2688,7 @@ func (c *Client) AccountOrgMembers(ctx context.Context, reqEditors ...RequestEdi
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
 // there. An overage cap reached part way through answers the remaining
-// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+// entries with the basics and `cap_reached` `true`, in `results`.
 //
 // The call itself fails only for the reasons below, and a `429` on the
 // call carries `Retry-After` unless a lookup with no key is past its
@@ -2738,7 +2728,7 @@ func (c *Client) LookupBatchWithBody(ctx context.Context, contentType string, bo
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
 // there. An overage cap reached part way through answers the remaining
-// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+// entries with the basics and `cap_reached` `true`, in `results`.
 //
 // The call itself fails only for the reasons below, and a `429` on the
 // call carries `Retry-After` unless a lookup with no key is past its
@@ -4345,7 +4335,7 @@ type ClientWithResponsesInterface interface {
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
 	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+	// entries with the basics and `cap_reached` `true`, in `results`.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
 	// call carries `Retry-After` unless a lookup with no key is past its
@@ -4375,7 +4365,7 @@ type ClientWithResponsesInterface interface {
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
 	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+	// entries with the basics and `cap_reached` `true`, in `results`.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
 	// call carries `Retry-After` unless a lookup with no key is past its
@@ -6334,7 +6324,7 @@ func (c *ClientWithResponses) AccountOrgMembersWithResponse(ctx context.Context,
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
 // there. An overage cap reached part way through answers the remaining
-// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+// entries with the basics and `cap_reached` `true`, in `results`.
 //
 // The call itself fails only for the reasons below, and a `429` on the
 // call carries `Retry-After` unless a lookup with no key is past its
@@ -6370,7 +6360,7 @@ func (c *ClientWithResponses) LookupBatchWithBodyWithResponse(ctx context.Contex
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
 // there. An overage cap reached part way through answers the remaining
-// entries with the basics, `is_vpn` and `cap_reached` `true`, in `results`.
+// entries with the basics and `cap_reached` `true`, in `results`.
 //
 // The call itself fails only for the reasons below, and a `429` on the
 // call carries `Retry-After` unless a lookup with no key is past its

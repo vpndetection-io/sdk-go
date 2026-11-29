@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	vpndetection "github.com/vpndetection-io/sdk-go/v5"
-	"github.com/vpndetection-io/sdk-go/v5/internal/held"
 )
 
 // BlockCondition is what makes a request worth blocking, written in the shape
@@ -83,24 +82,12 @@ type anyOf []any
 // therefore be blocked.
 func Matches(conditions Conditions, result *vpndetection.Result) bool {
 	value := reflect.ValueOf(result).Elem()
-	unserved := unservedBy(result)
 	for _, one := range conditions {
-		if matchesStruct(one, value, "", unserved) {
+		if matchesStruct(one, value) {
 			return true
 		}
 	}
 	return false
-}
-
-// The wire paths the answer left out although the member's Go type is not
-// optional (asn.type on the free plan, is_vpn past a free key's full answers
-// for the day), which are absent whatever the value reads.
-func unservedBy(result *vpndetection.Result) map[string]bool {
-	paths := map[string]bool{}
-	for _, path := range held.Unserved(result) {
-		paths[path] = true
-	}
-	return paths
 }
 
 // MissingMembers names the top-level members a condition asks about that this
@@ -113,12 +100,8 @@ func unservedBy(result *vpndetection.Result) map[string]bool {
 // checked: a detail object present but empty is a real answer meaning the flag
 // is false, not a plan gap.
 //
-// The AS's type and is_vpn are the members that are absent without being nil:
-// their Go types stay a string and a bool until the next major, so they read
-// empty and false where the answer left them out (the type on the free plan,
-// is_vpn past a free key's full answers for the day, when trial_expired is
-// true), and what tells that from a served empty string or a served false is
-// what the answer carried.
+// The AS's type is the one member inside an object every plan gets that a plan
+// leaves out (the free plan's AS has none), so it is reported by its path.
 //
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API
@@ -128,19 +111,22 @@ func MissingMembers(conditions Conditions, result *vpndetection.Result) []string
 		return nil
 	}
 	value := reflect.ValueOf(result).Elem()
-	unserved := unservedBy(result)
 	seen := map[string]bool{}
 	var missing []string
 	for _, one := range conditions {
-		collectMissing(one, value, "", unserved, seen, &missing)
+		collectMissing(one, value, "", seen, &missing)
 	}
 	return missing
 }
 
-// Reports a top-level member the answer lacks, and below it only what unserved
-// names: gating is per top-level member, so a member missing inside an object
-// the answer carries is no plan gap.
-func collectMissing(condition BlockCondition, value reflect.Value, prefix string, unserved, seen map[string]bool,
+// The members inside an object the answer carries that a plan can still leave
+// out, by path.
+var nestedPlanGaps = map[string]bool{"asn.type": true}
+
+// Reports a top-level member the answer lacks, and below it only nestedPlanGaps:
+// gating is per top-level member, so a member missing inside an object the
+// answer carries is no plan gap.
+func collectMissing(condition BlockCondition, value reflect.Value, prefix string, seen map[string]bool,
 	missing *[]string) {
 	for member, want := range condition {
 		path := prefix + member
@@ -148,14 +134,14 @@ func collectMissing(condition BlockCondition, value reflect.Value, prefix string
 			continue
 		}
 		field, ok := fieldFor(value, member)
-		if unserved[path] || prefix == "" && (!ok || isAbsent(field)) {
+		if prefix == "" && (!ok || isAbsent(field)) || nestedPlanGaps[path] && ok && isAbsent(field) {
 			seen[path] = true
 			*missing = append(*missing, path)
 			continue
 		}
 		if nested, isObject := want.(BlockCondition); isObject {
 			if got := deref(field); got.Kind() == reflect.Struct {
-				collectMissing(nested, got, path+".", unserved, seen, missing)
+				collectMissing(nested, got, path+".", seen, missing)
 			}
 		}
 	}
@@ -289,13 +275,13 @@ func termsOf(want any) ([]any, bool) {
 	return terms, true
 }
 
-func matchesStruct(condition BlockCondition, value reflect.Value, prefix string, unserved map[string]bool) bool {
+func matchesStruct(condition BlockCondition, value reflect.Value) bool {
 	for member, want := range condition {
 		if ConstraintCount(want) == 0 {
 			continue
 		}
 		field, ok := fieldFor(value, member)
-		if !ok || unserved[prefix+member] || !matchesValue(want, deref(field), prefix+member+".", unserved) {
+		if !ok || !matchesValue(want, deref(field)) {
 			return false
 		}
 	}
@@ -307,13 +293,13 @@ func matchesStruct(condition BlockCondition, value reflect.Value, prefix string,
 // whose Kind does not match, which is what makes "not in your plan" fail a
 // match rather than pass it. A new branch that skips that check would silently
 // let an unserved member block a request.
-func matchesValue(want any, got reflect.Value, prefix string, unserved map[string]bool) bool {
+func matchesValue(want any, got reflect.Value) bool {
 	// A term on a member the answer holds as a list (pubproxy.protocols, the
 	// web rows) matches when any element matches it; compared against the list
 	// itself it would never fire, and a block condition would do nothing.
 	if got.Kind() == reflect.Slice || got.Kind() == reflect.Array {
 		for i := 0; i < got.Len(); i++ {
-			if matchesValue(want, deref(got.Index(i)), prefix, unserved) {
+			if matchesValue(want, deref(got.Index(i))) {
 				return true
 			}
 		}
@@ -321,7 +307,7 @@ func matchesValue(want any, got reflect.Value, prefix string, unserved map[strin
 	}
 	if terms, ok := termsOf(want); ok {
 		for _, term := range terms {
-			if matchesValue(term, got, prefix, unserved) {
+			if matchesValue(term, got) {
 				return true
 			}
 		}
@@ -334,7 +320,7 @@ func matchesValue(want any, got reflect.Value, prefix string, unserved map[strin
 		if got.Kind() != reflect.Struct {
 			return false
 		}
-		return matchesStruct(w, got, prefix, unserved)
+		return matchesStruct(w, got)
 	}
 	return matchesScalar(reflect.ValueOf(want), got)
 }

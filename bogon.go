@@ -58,7 +58,7 @@ func bogonResult(ip string) *Result {
 		LookupResponse: LookupResponse{
 			IP:            ip,
 			IsBogon:       ptr(true),
-			IsVpn:         false,
+			IsVpn:         ptr(false),
 			IsHosting:     ptr(false),
 			IsRelay:       ptr(false),
 			IsTor:         ptr(false),

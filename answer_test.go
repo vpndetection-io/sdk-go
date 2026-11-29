@@ -312,9 +312,8 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 	}{
 		{"Lookup", `{"ip":null,"is_vpn":false}`},
 		{"Lookup", `{"is_vpn":false}`},
-		{"Lookup", `{"ip":"45.83.91.1","is_vpn":null}`},
 		{"Lookup", `{"ip":"45.83.91.1","is_vpn":"yes"}`},
-		{"MyIP", `{"ip":"45.83.91.1","is_vpn":null}`},
+		{"MyIP", `{"ip":"45.83.91.1","is_vpn":"yes"}`},
 		{"Database.List", `{"databases":null}`},
 		{"Database.List", `{"databases":[{}]}`},
 		{"Database.List", `{"databases":[null]}`},
@@ -410,7 +409,7 @@ func TestABatchEntryItCannotReadIsThatAddressesErrorAlone(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LookupBatch: %v", err)
 			}
-			if got := answers["45.83.91.1"]; got.Err != nil || got.Result == nil || !got.Result.IsVpn {
+			if got := answers["45.83.91.1"]; got.Err != nil || got.Result == nil || !BoolValue(got.Result.IsVpn) {
 				t.Errorf("45.83.91.1 = %+v, want its answer", got)
 			}
 			assertKind(t, answers["45.83.91.2"].Err, KindServerError, http.StatusOK)

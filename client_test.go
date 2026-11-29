@@ -601,7 +601,7 @@ func TestMyIPAsksTheServerWhichAddressYouAre(t *testing.T) {
 	if result.IP != "203.0.113.9" {
 		t.Errorf("got %q, want 203.0.113.9", result.IP)
 	}
-	if !result.IsVpn {
+	if !BoolValue(result.IsVpn) {
 		t.Error("is_vpn did not survive")
 	}
 }

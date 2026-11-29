@@ -3,7 +3,6 @@ package vpndetection
 import (
 	"fmt"
 	"net/http"
-	"reflect"
 	"testing"
 )
 
@@ -18,8 +17,8 @@ func withASType(typeMember string) string {
 }
 
 // The free plan's answer carries no AS type (spec 2026.11.26), and a client that
-// required it failed every keyless lookup. The type keeps the plain
-// string it had, so its absence reads as empty.
+// required it failed every keyless lookup. Its absence is nil, never an empty
+// string.
 func TestAKeylessAnswerWithoutTheASsTypeIsRead(t *testing.T) {
 	for _, call := range []string{"Lookup", "MyIP"} {
 		t.Run(call, func(t *testing.T) {
@@ -34,8 +33,9 @@ func TestAKeylessAnswerWithoutTheASsTypeIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
-	if result.Asn.Type != "" || result.Asn.Asn != 9009 || result.Asn.Name != "M247 Europe SRL" || *result.Asn.Country != "RO" {
-		t.Errorf("Asn = %+v, want its members read and an empty Type", result.Asn)
+	asn := result.Asn
+	if asn.Type != nil || asn.Asn != 9009 || asn.Name != "M247 Europe SRL" || *asn.Country != "RO" {
+		t.Errorf("Asn = %+v, want its members read and no Type", result.Asn)
 	}
 	if result.IsBot != nil {
 		t.Errorf("IsBot = %v, want nil: the answer carries none", *result.IsBot)
@@ -49,31 +49,23 @@ func TestABatchEntryWithoutTheASsTypeIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LookupBatch: %v", err)
 	}
-	if got := answers["45.83.91.1"]; got.Err != nil || got.Result.Asn.Asn != 9009 || got.Result.Asn.Type != "" {
-		t.Errorf("45.83.91.1 = %+v, want its answer with an empty Type", got)
+	if got := answers["45.83.91.1"]; got.Err != nil || got.Result.Asn.Asn != 9009 || got.Result.Asn.Type != nil {
+		t.Errorf("45.83.91.1 = %+v, want its answer with no Type", got)
 	}
-	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Asn.Type != "hosting" {
+	if got := answers["45.83.91.2"]; got.Err != nil || got.Result.Asn.Type == nil || *got.Result.Asn.Type != "hosting" {
 		t.Errorf("45.83.91.2 = %+v, want its answer with its Type", got)
 	}
 }
 
-// The type's public type is a string, so a caller reading it keeps compiling.
-func TestTheASsTypeKeepsItsPublicType(t *testing.T) {
-	field, ok := reflect.TypeFor[Asn]().FieldByName("Type")
-	if !ok || field.Type.Kind() != reflect.String {
-		t.Errorf("Asn.Type = %v, want a plain string", field.Type)
-	}
-}
-
-// A type that is present is read as served; one of the wrong JSON type, or
-// null, is still an answer the client refuses, as any member the spec lists.
+// A type that is present is read as served; one of the wrong JSON type is an
+// answer the client refuses, as any member the spec lists.
 func TestAPresentASTypeIsReadAsServedAndAWrongOneIsUnreadable(t *testing.T) {
 	transport := &fixedTransport{status: http.StatusOK, contentType: "application/json", body: withASType(`"type":"hosting",`)}
 	result, err := fixedClient(t, transport).Lookup(t.Context(), "45.83.91.1")
-	if err != nil || result.Asn.Type != "hosting" {
+	if err != nil || result.Asn.Type == nil || *result.Asn.Type != "hosting" {
 		t.Fatalf("Lookup = %+v, %v, want the type served", result, err)
 	}
-	for _, member := range []string{`"type":null,`, `"type":5,`, `"type":true,`, `"type":{},`, `"type":["hosting"],`} {
+	for _, member := range []string{`"type":5,`, `"type":true,`, `"type":{},`, `"type":["hosting"],`} {
 		t.Run(member, func(t *testing.T) {
 			body := withASType(member)
 			for _, call := range []string{"Lookup", "MyIP"} {
