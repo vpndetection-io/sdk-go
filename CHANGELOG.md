@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 5.25.0 - 2026-11-29
+
+### Fixes
+
+- Read a free key's answer past its day's full answers, which has no is_vpn ([`332d39c`](https://github.com/vpndetection-io/sdk-go/commit/332d39c450e79d224601d5dde3120090b0556d49))
+- Describe the free plan, the basics and is_vpn's absence in the README and doc comments ([`2bb4abb`](https://github.com/vpndetection-io/sdk-go/commit/2bb4abbdd22a69399b703d33690a37ede0734dee))
+
 ## 5.24.0 - 2026-11-28
 
 ### Features
