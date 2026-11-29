@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// An Unlimited answer, which carries no is_bot and no type in its AS.
+// The free plan's answer, which carries no is_bot and no type in its AS.
 const keylessAnswer = `{"ip":"45.83.91.1","is_vpn":false,"is_relay":false,"is_tor":false,"is_anycast":false,` +
 	`"asn":{"asn":9009,"name":"M247 Europe SRL","domain":"m247global.com","prefix":"45.83.91.0/24",` +
 	`"country":"RO","rpki_status":"valid"}}`
@@ -17,8 +17,8 @@ func withASType(typeMember string) string {
 		`"domain":"m247global.com",%s"prefix":"45.83.91.0/24","country":"RO","rpki_status":"valid"}}`, typeMember)
 }
 
-// Unlimited's answer stopped carrying the AS's type on spec 2026.11.26, and a
-// client that required it failed every keyless lookup. The type keeps the plain
+// The free plan's answer carries no AS type (spec 2026.11.26), and a client that
+// required it failed every keyless lookup. The type keeps the plain
 // string it had, so its absence reads as empty.
 func TestAKeylessAnswerWithoutTheASsTypeIsRead(t *testing.T) {
 	for _, call := range []string{"Lookup", "MyIP"} {

@@ -102,8 +102,8 @@ type Options[Req any] struct {
 	// its verdict could only be not_bot. One address is looked up with at most
 	// MaxAgentsPerAddress crawler agents an hour: past those its lookup sends
 	// none, and a request passes as a crawler only where the answer's
-	// Bot.Verified is true. A keyless client, or a free key past its trial, is
-	// never answered a verdict, so nothing is let through and OnMissingField
+	// Bot.Verified is true. A keyless client, or a free key past its organization's
+	// full answers for the day, is never answered a verdict, so nothing is let through and OnMissingField
 	// says so once. Off by default, so the cache holds one answer per address
 	// rather than one per agent.
 	AllowBots bool
@@ -248,7 +248,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	if claim.sent != "" && !result.IsBogon && result.UserAgent == nil {
 		if err := c.report("AllowBots sent the request's user agent, and the answer carries no " +
 			"user_agent verdict, so no crawler is let through: a keyless client, or a free key " +
-			"past its trial, is never answered one"); err != nil {
+			"past its organization's full answers for the day, is never answered one"); err != nil {
 			return nil, err
 		}
 	}

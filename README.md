@@ -21,7 +21,7 @@ import vpndetection "github.com/vpndetection-io/sdk-go/v5"
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname`, `location` and `asn`, the AS's country and RPKI status included, with no daily or monthly cap, with a key or without one.
+**Lookups need no API key to try.** The free plan answers each address's first lookups of the day without one, with `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname`, `location` and `asn`, the AS's country and RPKI status included. A free API key answers your organization's first lookups each day with every field, and the basics with no cap. The Data plan answers every field on every lookup.
 
 ```go
 client, err := vpndetection.New()
@@ -44,7 +44,7 @@ if asn := result.Asn; asn != nil {
 
 ### With an API key
 
-A paid plan answers every field: `is_hosting`, `is_cdn` and the four proxy flags as well, and the provider (its ID and its name), confidence and last-seen detail behind each flag; `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, with the detail behind each (`web` is a list, one row per web service seen); `is_bot` (whether a bot such as a crawler uses the address) and `bot` (whose bot it is and whether its operator vouches for the address); the AS's `type`; the `company` using the address and its `abuse` contact; and `location` down to the city, postal code and coordinates. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.vpndetection.io), then pass it in:
+A paid plan answers every field: `is_hosting`, `is_cdn` and the four proxy flags as well, and the provider (its ID and its name), confidence and last-seen detail behind each flag; `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, with the detail behind each (`web` is a list, one row per web service seen); `is_bot` (whether a bot such as a crawler uses the address) and `bot` (whose bot it is and whether its operator vouches for the address); the AS's `type`; the `company` using the address and its `abuse` contact; and `location` down to the city, postal code and coordinates. Its quotas differ only in how many lookups they include, and a free key answers your organization's first lookups each day with every field. Create a key in the [console](https://app.vpndetection.io), then pass it in:
 
 ```go
 client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
@@ -83,7 +83,7 @@ fmt.Println(acct.Usage.Requests)   // 580
 fmt.Println(acct.Usage.WindowEnd)  // when the allowance resets
 ```
 
-Usage is counted against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against its trial on the free plan; it is the same number a lookup is gated on. `HardLimit` is nil on an uncapped plan, which is not the same as zero.
+Usage is counted against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day's lookups answered with every field on the free plan; it is the same number a lookup is gated on. `HardLimit` is nil on an uncapped plan, which is not the same as zero.
 
 Show `Plan.Name` and compare against `Plan.Key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `Tier`, a database's `Standing` or `LicenseType`, a format or a download's `Outcome` comes back as the string it served, so check for the values you know rather than assuming the list is complete.
 
@@ -118,7 +118,7 @@ Every request names the SDK in its `User-Agent`, `vpndetection-go/<version>`, ob
 
 ### A visitor's user agent
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan or the trial) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers for the day) the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
 
 ```go
 result, err := client.Lookup(ctx, ip, vpndetection.UserAgent(r.UserAgent()))
@@ -131,7 +131,7 @@ results, err := client.LookupBatch(ctx, ips, vpndetection.UserAgents(map[string]
 }))
 ```
 
-The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil without a key, on a free key past its trial, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
+The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil without a key, on a free key's answers past its organization's full answers for the day, and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
 
 ### Caching
 
@@ -283,12 +283,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Every field beyond `IP` and `IsVpn` is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City`. Unlimited leaves out `IsBot`, `IsHosting`, `IsCdn`, the four proxy flags and the carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags, of the detail behind each flag it answers only Tor's and relay's, and it leaves out `Company`, `Abuse`, the finer `Location` members and the AS's `Type`; a free-plan key's answer carries `TrialExpired`, true once its trial is spent, and a paid key's carries `CapReached`, true once its organization's overage cap is reached and the answer has Unlimited's. A `nil` pointer means "not in your plan", not "checked, and no". `Asn.Type` keeps the plain string it had until the next major, so on Unlimited it reads empty, which is "not in your plan" as well; the `middleware` package reads it as absent.
+Every field beyond `IP` and `IsVpn` is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City`. The free plan leaves out `IsBot`, `IsHosting`, `IsCdn`, the four proxy flags and the carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags, of the detail behind each flag it answers only Tor's and relay's, and it leaves out `Company`, `Abuse`, the finer `Location` members and the AS's `Type`. A free-plan key's answer carries `TrialExpired`, true once your organization's full answers for the UTC day are used up and the answer has the basics, and a paid key's carries `CapReached`, true once its organization's overage cap is reached and the answer has the basics and `IsVpn`. A `nil` pointer means "not in your plan", not "checked, and no".
+
+`Asn.Type` and `IsVpn` keep the plain string and bool they have, so every caller reading them compiles as before. `Asn.Type` reads empty on the free plan, which is "not in your plan" as well. `IsVpn` is absent from a free key's answer past its organization's full answers for the day, when `TrialExpired` is true, and reads `false` then: a `false` there means "not in this answer", never "not a VPN", so check `TrialExpired` before trusting it. The `middleware` package reads both as absent, so a condition on either reports a plan gap and never matches.
 
 ```go
 vpndetection.BoolValue(result.IsHosting)  // when you only want the flag
-result.IsHosting == nil                   // on Unlimited: not in your plan
-vpndetection.BoolValue(result.TrialExpired) // a free-plan key's trial is spent
+result.IsHosting == nil                   // on the free plan: not in your plan
+vpndetection.BoolValue(result.TrialExpired) // a free key's full answers for the day are used up
 vpndetection.BoolValue(result.CapReached)   // a paid key past its overage cap
 ```
 

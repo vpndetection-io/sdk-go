@@ -2,11 +2,12 @@
 // API: anonymity detection covering VPNs, residential proxies, Tor nodes,
 // hosting servers, CDNs and relays.
 //
-// Start with New and Client.Lookup. No API key is needed: without one a lookup
-// is on Unlimited, the free plan, answering ip, is_vpn, the Tor and relay
-// members, is_anycast, hostname, location and asn with no daily or monthly
-// cap.
-// A batch needs a paid plan.
+// Start with New and Client.Lookup. Lookups need no API key to try: the free
+// plan answers each address's first lookups of the day without one, with ip,
+// is_vpn, the Tor and relay members, is_anycast, hostname, location and asn. A
+// free API key answers your organization's first lookups each day with every
+// field, and the basics with no cap. The Data plan answers every field on every
+// lookup. A batch needs a paid plan.
 package vpndetection
 
 import (
@@ -676,9 +677,9 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan or the trial, the answer then
-// carries UserAgent: the agent it names, and whether this address bears that
-// out. Unlimited never answers one. An empty agent is none; a long one is sent
+// this call. With every field, on a paid plan or a free key's full answers for
+// the day, the answer then carries UserAgent: the agent it names, and whether
+// this address bears that out. The free plan's basics never carry one. An empty agent is none; a long one is sent
 // whole, and the API reads its first 1024 characters.
 //
 // On a batch it is every address's agent, except one UserAgents names.
