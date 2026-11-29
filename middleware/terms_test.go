@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
-	"github.com/vpndetection-io/sdk-go/v5/middleware"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
+	"github.com/vpndetection-io/sdk-go/v6/middleware"
 )
 
 const vpnAnswer = `{"ip":"45.83.91.1","is_vpn":true,"is_relay":false,"is_tor":false,"relay":{},"tor":{},` +

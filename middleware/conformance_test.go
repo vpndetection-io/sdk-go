@@ -19,8 +19,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
-	"github.com/vpndetection-io/sdk-go/v5/middleware"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
+	"github.com/vpndetection-io/sdk-go/v6/middleware"
 )
 
 type corpusData struct {

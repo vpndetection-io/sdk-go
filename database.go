@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/vpndetection-io/sdk-go/v5/internal/api"
+	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
 // DatabaseAPI is the licensed database downloads. Access is granted by contract

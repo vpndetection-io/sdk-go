@@ -7,7 +7,7 @@
 // neither was ever downloadable. Bumping the major means editing this line,
 // every internal import, integration/go.mod and the README, in the same commit
 // as the tag.
-module github.com/vpndetection-io/sdk-go/v5
+module github.com/vpndetection-io/sdk-go/v6
 
 go 1.26.0
 
@@ -21,7 +21,3 @@ require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 )
-
-// v5.11.0 changed the four download methods' signatures, which broke an interface or func type
-// written from v5.10's; v5.11.1 restores them and asks for a build through DatabaseAPI.AtBuild.
-retract v5.11.0

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 )
 
 // Defaults set for a request path rather than for a script: failing open

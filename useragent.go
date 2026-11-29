@@ -8,7 +8,7 @@ import (
 
 // modulePath is this module as a program built on it records it in its build
 // information.
-const modulePath = "github.com/vpndetection-io/sdk-go/v5"
+const modulePath = "github.com/vpndetection-io/sdk-go/v6"
 
 // userAgent names this SDK and its version on every request, object storage's
 // included: vpndetection-go/5.14.0. The version is the one the program was

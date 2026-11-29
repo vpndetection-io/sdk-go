@@ -12,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
-	"github.com/vpndetection-io/sdk-go/v5/middleware"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
+	"github.com/vpndetection-io/sdk-go/v6/middleware"
 )
 
 // Outside every bogon block, RFC 5737's documentation ranges included, so the

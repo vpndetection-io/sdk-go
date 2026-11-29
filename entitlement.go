@@ -3,7 +3,7 @@ package vpndetection
 import (
 	"context"
 
-	"github.com/vpndetection-io/sdk-go/v5/internal/api"
+	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
 // The account shapes, re-exported so a consumer never has to name an internal

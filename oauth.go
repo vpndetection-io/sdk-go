@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/vpndetection-io/sdk-go/v5/internal/api"
+	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
 // OauthAPI signs a person in on their own machine with the OAuth device flow,

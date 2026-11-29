@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 )
 
 // BlockCondition is what makes a request worth blocking, written in the shape

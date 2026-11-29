@@ -4,11 +4,11 @@
 //
 // scripts/run.sh moves the requirement to the newest published tag for the run
 // and puts this file back afterwards.
-module github.com/vpndetection-io/sdk-go/v5/integration
+module github.com/vpndetection-io/sdk-go/v6/integration
 
 go 1.26.0
 
-require github.com/vpndetection-io/sdk-go/v5 v5.2.0
+require github.com/vpndetection-io/sdk-go/v6 v6.0.0
 
 require (
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect

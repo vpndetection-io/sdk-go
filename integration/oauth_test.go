@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 )
 
 // The only client the server registers, already public in the CLI's source.

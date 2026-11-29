@@ -17,7 +17,7 @@ import (
 	"sync"
 	"testing"
 
-	vpndetection "github.com/vpndetection-io/sdk-go/v5"
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 )
 
 const (

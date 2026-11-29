@@ -1,6 +1,6 @@
 # [<img src="https://s3.vpndetection.io/vpndetection-public/brand/mark.svg" alt="VPNDetection" height="28"/>](https://vpndetection.io/) VPNDetection Go Client Library
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/vpndetection-io/sdk-go/v5.svg)](https://pkg.go.dev/github.com/vpndetection-io/sdk-go/v5)
+[![Go Reference](https://pkg.go.dev/badge/github.com/vpndetection-io/sdk-go/v6.svg)](https://pkg.go.dev/github.com/vpndetection-io/sdk-go/v6)
 [![license](https://img.shields.io/github/license/vpndetection-io/sdk-go)](LICENSE)
 
 The official Go client library for the [VPNDetection](https://vpndetection.io) API.
@@ -10,13 +10,13 @@ It tells you whether an IP address is a VPN, residential proxy, Tor node, relay 
 ## Getting Started
 
 ```bash
-go get github.com/vpndetection-io/sdk-go/v5
+go get github.com/vpndetection-io/sdk-go/v6
 ```
 
 Requires Go 1.26 or newer. The module path ends in `sdk-go`, but the package it declares is `vpndetection`:
 
 ```go
-import vpndetection "github.com/vpndetection-io/sdk-go/v5"
+import vpndetection "github.com/vpndetection-io/sdk-go/v6"
 ```
 
 ## Usage

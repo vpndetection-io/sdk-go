@@ -25,7 +25,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/vpndetection-io/sdk-go/v5/internal/api"
+	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
 // DefaultBaseURL is the production API. Override it with WithBaseURL.
