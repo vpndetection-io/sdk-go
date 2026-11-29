@@ -21,7 +21,7 @@ import vpndetection "github.com/vpndetection-io/sdk-go/v5"
 
 ## Usage
 
-**Lookups need no API key to try.** The free plan answers each address's first lookups of the day without one, with `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname`, `location` and `asn`, the AS's country and RPKI status included. A free API key answers your organization's first lookups each day with every field, and the basics with no cap. The Data plan answers every field on every lookup.
+**Lookups need no API key to try.** The free plan answers each address's first lookups of the day without one, with `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname`, `location` and `asn`, the AS's country and RPKI status included. A free API key answers your organization's first lookups each day with every field; past them, and for a paid key past its quota or overage cap, an answer has only the basics and `Lookup` returns it as a `quota_exceeded` error (below). The Data plan answers every field on every lookup.
 
 ```go
 client, err := vpndetection.New()
@@ -30,10 +30,17 @@ if err != nil {
 }
 
 result, err := client.Lookup(ctx, "45.83.91.1")
+var quota *vpndetection.Error
+if errors.As(err, &quota) && quota.Result != nil {
+    // The organization's lookups with every field are used: quota.Result has
+    // the basics, with no IsVpn and no Asn.Type. Catching it is how you carry on.
+    log.Println(quota.Message)
+    result, err = quota.Result, nil
+}
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println(result.IsVpn)               // true
+fmt.Println(vpndetection.BoolValue(result.IsVpn)) // true
 if loc := result.Location; loc != nil {
     fmt.Println(loc.Country)            // the ISO 3166 country code
 }
@@ -50,7 +57,7 @@ A paid plan answers every field: `is_hosting`, `is_cdn` and the four proxy flags
 client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
 
 result, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(result.IsVpn)                              // true
+fmt.Println(vpndetection.BoolValue(result.IsVpn))      // true
 fmt.Println(vpndetection.BoolValue(result.IsHosting))  // true, on a paid plan
 
 if vpn := result.Vpn; vpn != nil && vpn.Provider != nil {
@@ -99,7 +106,7 @@ for ip, result := range results {
         fmt.Printf("%s: %v\n", ip, result.Err)
         continue
     }
-    fmt.Printf("%s: %v\n", ip, result.Result.IsVpn)
+    fmt.Printf("%s: %v\n", ip, vpndetection.BoolValue(result.Result.IsVpn))
 }
 ```
 
@@ -141,13 +148,13 @@ Answers are cached by default, so repeat lookups of the same address are free:
 client, err := vpndetection.New()
 
 result, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(result.IsVpn)    // true, API request
+fmt.Println(vpndetection.BoolValue(result.IsVpn))    // true, API request
 
 result2, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(result2.IsVpn)   // true, no API request, result was cached
+fmt.Println(vpndetection.BoolValue(result2.IsVpn))   // true, no API request, result was cached
 ```
 
-You can change the default cache variables (max size, TTL, etc) on initialization, or even disable it:
+A capped answer is cached for a minute at most, whatever the TTL, and raises `quota_exceeded` again on every hit, so a busy address costs one request a minute. You can change the default cache variables (max size, TTL, etc) on initialization, or even disable it:
 
 ```go
 client, err := vpndetection.New(vpndetection.WithCache(50_000, 6*time.Hour))
@@ -161,7 +168,7 @@ Private, loopback, link-local, documentation and multicast addresses (and their 
 ```go
 result, err := client.Lookup(ctx, "192.168.1.1")
 result.IsBogon   // true, this answer was computed rather than served
-result.IsVpn     // false
+*result.IsVpn    // false
 ```
 
 Because the answer is computed rather than served, it always carries every field, whatever plan you are on. Do not read your plan's shape off a private address.
@@ -194,6 +201,20 @@ if errors.As(err, &apiErr) {
 `Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`.
 
 Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs your allowance raised or the window to roll over. The library retries rate limits for you, but not if your quota is exceeded.
+
+### A capped answer
+
+When your organization's lookups with every field are used (a free key's for the UTC day, a paid key's quota with overage off, or its overage cap), the API keeps answering with the basics and `cap_reached` true, and an integration reading it would run on without the fields it was built on. So every answer with `CapReached` true is returned as an error, never retried: kind `quota_exceeded`, `Retryable()` false, `StatusCode` 200, the message `the organization's lookups with every field are used; this answer has the basics`, and the answer itself as `Error.Result`, so a catch still has the basics. No option turns it off. It applies to `Lookup`, `MyIP` with a key and each `LookupBatch` entry, fresh or cached; a batch entry's value is that error, as a failing address's is, and the batch returns. A private address and an answer without a key never raise it.
+
+```go
+results, err := client.LookupBatch(ctx, ips)
+for ip, entry := range results {
+    var quota *vpndetection.Error
+    if errors.As(entry.Err, &quota) && quota.Result != nil {
+        fmt.Println(ip, "basics only:", quota.Result.IP)
+    }
+}
+```
 
 ### Database downloads
 
@@ -283,15 +304,15 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Every field beyond `IP` and `IsVpn` is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City`. The free plan leaves out `IsBot`, `IsHosting`, `IsCdn`, the four proxy flags and the carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags, of the detail behind each flag it answers only Tor's and relay's, and it leaves out `Company`, `Abuse`, the finer `Location` members and the AS's `Type`. A free-plan key's answer carries `TrialExpired`, true once your organization's full answers for the UTC day are used up and the answer has the basics, and a paid key's carries `CapReached`, true once its organization's overage cap is reached and the answer has the basics and `IsVpn`. A `nil` pointer means "not in your plan", not "checked, and no".
+Every field beyond `IP` is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City`. The free plan leaves out `IsBot`, `IsHosting`, `IsCdn`, the four proxy flags and the carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags, of the detail behind each flag it answers only Tor's and relay's, and it leaves out `Company`, `Abuse`, the finer `Location` members and the AS's `Type`. Every answer to a key carries `CapReached`, false while the answer has every field and true once your organization's allowance for them is used: a capped answer has the basics, and without `IsVpn`. A `nil` pointer means "not in this answer", not "checked, and no".
 
-`Asn.Type` and `IsVpn` keep the plain string and bool they have, so every caller reading them compiles as before. `Asn.Type` reads empty on the free plan, which is "not in your plan" as well. `IsVpn` is absent from a free key's answer past its organization's full answers for the day, when `TrialExpired` is true, and reads `false` then: a `false` there means "not in this answer", never "not a VPN", so check `TrialExpired` before trusting it. The `middleware` package reads both as absent, so a condition on either reports a plan gap and never matches.
+`IsVpn` and `Asn.Type` are pointers too, so the basics never read as "not a VPN" or as an empty AS type: both are `nil` where the answer leaves them out. The `middleware` package reports a condition on either as a plan gap and it never matches.
 
 ```go
 vpndetection.BoolValue(result.IsHosting)  // when you only want the flag
 result.IsHosting == nil                   // on the free plan: not in your plan
-vpndetection.BoolValue(result.TrialExpired) // a free key's full answers for the day are used up
-vpndetection.BoolValue(result.CapReached)   // a paid key past its overage cap
+vpndetection.BoolValue(result.IsVpn)      // false for an absent is_vpn too: check result.IsVpn == nil
+vpndetection.BoolValue(result.CapReached) // true only on a capped answer, which Lookup raises
 ```
 
 ## Other Libraries
