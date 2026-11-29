@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Move the module path to /v6 ([`d6aec39`](https://github.com/vpndetection-io/sdk-go/commit/d6aec3918a6e5f822801efae44518ab85a1d54fe))
+- Raise quota_exceeded on an answer with cap_reached true, carrying the answer ([`69fc558`](https://github.com/vpndetection-io/sdk-go/commit/69fc5584e8d74a8d552456a48e5584d6c90b8edd))
+- Re-pin the spec to 2026.11.29: nil IsVpn and Asn.Type, no TrialExpired or Vpn.Method ([`29ad0c7`](https://github.com/vpndetection-io/sdk-go/commit/29ad0c7c9ceb52a1d17982604a74775fb0e579b0))
+
 ## 5.25.0 - 2026-11-29
 
 ### Fixes
