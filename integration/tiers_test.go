@@ -91,11 +91,11 @@ func paidRung() rung {
 	return rungs[2]
 }
 
-// The fields a tier serves: trial_expired marks a free key's answers, and no
+// The fields a tier serves: cap_reached marks every answer to a key, and no
 // other, so it is not one.
 func tierFields(raw map[string]any) map[string]any {
 	fields := maps.Clone(raw)
-	delete(fields, "trial_expired")
+	delete(fields, "cap_reached")
 	return fields
 }
 

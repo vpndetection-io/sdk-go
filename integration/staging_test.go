@@ -6,6 +6,7 @@ package integration
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,7 +33,7 @@ const (
 // detail object carries on every tier; optional is the max-only remainder, which
 // is absent rather than empty on a lower plan.
 var members = map[string]detail{
-	"vpn":          {required: []string{"provider", "provider_name", "last_seen"}, optional: []string{"confidence", "method"}},
+	"vpn":          {required: []string{"provider", "provider_name", "last_seen"}, optional: []string{"confidence"}},
 	"hosting":      {required: classKeys},
 	"relay":        {required: classKeys},
 	"tor":          {required: classKeys},
@@ -95,8 +96,11 @@ type fact struct {
 }
 
 type fixture struct {
-	rung       rung
+	rung rung
+	// The answer: a Lookup's result, or the Result of the quota_exceeded a capped
+	// answer raised, which is then also in raised.
 	result     *vpndetection.Result
+	raised     *vpndetection.Error
 	raw        map[string]any
 	carriedKey bool
 }
@@ -136,12 +140,19 @@ func answerFor(t *testing.T, r rung) *fixture {
 
 	client, rec := clientFor(t, r)
 	result, err := client.Lookup(t.Context(), probe)
+	raised := cappedBy(err)
+	if raised != nil && r.tier == "free" {
+		// The free key's organization may be past its full answers for the day,
+		// and then the call raises with the basics as its result.
+		result, err = raised.Result, nil
+	}
 	if err != nil {
 		t.Fatalf("%s: Lookup(%s): %v", r.tier, probe, err)
 	}
 	got := &fixture{
 		rung:       r,
 		result:     result,
+		raised:     raised,
 		raw:        rec.jsonBody(t, "/"+probe),
 		carriedKey: rec.carriedKey(),
 	}
@@ -164,13 +175,33 @@ func assertServedByTier(t *testing.T, f *fixture) {
 		t.Errorf("%s: a served answer is not a local one", f.rung.tier)
 	}
 	assertShape(t, f.rung.tier, f.result, f.raw)
+	// Every answer to a key says whether it is capped, and none without one does.
+	capped, carried := f.raw["cap_reached"].(bool)
+	if carried != (f.rung.secret != "") {
+		t.Errorf("%s: cap_reached is %v, want a boolean exactly on an answer to a key", f.rung.tier, f.raw["cap_reached"])
+	}
+	if carried && (f.result.CapReached == nil || *f.result.CapReached != capped || (f.raised != nil) != capped) {
+		t.Errorf("%s: cap_reached %v on the wire, the result reads %v and the call raised %v",
+			f.rung.tier, capped, f.result.CapReached, f.raised)
+	}
 }
 
-// Reports whether an answer is a free key's past its organization's full
-// answers for the day, the basics, which trial_expired true marks.
+// The quota_exceeded a capped answer raised, carrying that answer, or nil for
+// any other outcome.
+func cappedBy(err error) *vpndetection.Error {
+	var raised *vpndetection.Error
+	if errors.As(err, &raised) && raised.Kind == vpndetection.KindQuotaExceeded && raised.Result != nil &&
+		vpndetection.BoolValue(raised.Result.CapReached) {
+		return raised
+	}
+	return nil
+}
+
+// Reports whether an answer is a capped one, the basics, which cap_reached true
+// marks.
 func spent(raw map[string]any) bool {
-	expired, _ := raw["trial_expired"].(bool)
-	return expired
+	capped, _ := raw["cap_reached"].(bool)
+	return capped
 }
 
 // Holds on every plan: presence is the plan, the value is the answer.
@@ -179,21 +210,20 @@ func assertShape(t *testing.T, tier string, r *vpndetection.Result, raw map[stri
 	if _, ok := raw["ip"].(string); !ok {
 		t.Errorf("%s: ip is %v, want a string", tier, raw["ip"])
 	}
-	// is_vpn is on every answer but a free key's past its organization's full
-	// answers for the day, which says so with trial_expired true; the result
-	// reads false where the wire left it out.
+	// is_vpn is on every answer but a capped one, which says so with cap_reached
+	// true; the result holds nil where the wire left it out.
 	if value, present := raw["is_vpn"]; present {
 		served, ok := value.(bool)
 		if !ok {
 			t.Fatalf("%s: is_vpn is %v, want a boolean", tier, value)
 		}
-		if r.IsVpn != served {
+		if r.IsVpn == nil || *r.IsVpn != served {
 			t.Errorf("%s: is_vpn was %v on the wire and %v on the result", tier, served, r.IsVpn)
 		}
 	} else if !spent(raw) {
-		t.Errorf("%s: is_vpn is absent, and trial_expired is not true", tier)
-	} else if r.IsVpn {
-		t.Errorf("%s: is_vpn is absent from the wire and the result reads true", tier)
+		t.Errorf("%s: is_vpn is absent, and cap_reached is not true", tier)
+	} else if r.IsVpn != nil {
+		t.Errorf("%s: is_vpn is absent from the wire and the result reads %v", tier, *r.IsVpn)
 	}
 
 	for name, spec := range members {

@@ -35,8 +35,7 @@ func TestALookupWithoutAKeyAnswersIPAndIsVpnAtTheLeast(t *testing.T) {
 }
 
 // The AS's type and is_bot are a paid plan's: either way the answer is read, a
-// type that was not served reads empty, and is_bot is nil unless the wire
-// carried it.
+// type that was not served is nil, and so is is_bot unless the wire carried it.
 func TestAKeylessAnswerIsReadWhetherOrNotItCarriesTheASsTypeOrIsBot(t *testing.T) {
 	f := answerFor(t, unauthRung())
 
@@ -45,11 +44,12 @@ func TestAKeylessAnswerIsReadWhetherOrNotItCarriesTheASsTypeOrIsBot(t *testing.T
 		t.Fatalf("asn is %v, want an object", f.raw["asn"])
 	}
 	if served, present := asn["type"]; present {
-		if kind, ok := served.(string); !ok || f.result.Asn == nil || f.result.Asn.Type != kind {
+		kind, ok := served.(string)
+		if !ok || f.result.Asn == nil || f.result.Asn.Type == nil || *f.result.Asn.Type != kind {
 			t.Errorf("the wire served the AS's type %v, the result reads %+v", served, f.result.Asn)
 		}
-	} else if f.result.Asn == nil || f.result.Asn.Type != "" {
-		t.Errorf("the wire served no AS type, the result reads %+v, want an empty one", f.result.Asn)
+	} else if f.result.Asn == nil || f.result.Asn.Type != nil {
+		t.Errorf("the wire served no AS type, the result reads %+v, want none", f.result.Asn)
 	}
 	if served, present := f.raw["is_bot"]; present {
 		if flag, ok := served.(bool); !ok || f.result.IsBot == nil || *f.result.IsBot != flag {
@@ -89,8 +89,8 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 			continue
 		}
 		lower := tierFields(below.raw)
-		// The free rung's basics, past its organization's full answers for the
-		// day, carry no is_vpn, which every rung under it serves.
+		// The free rung's basics, capped past its organization's full answers for
+		// the day, carry no is_vpn, which every rung under it serves.
 		if r.tier == "free" && spent(f.raw) {
 			delete(lower, "is_vpn")
 		}
@@ -111,30 +111,36 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 	}
 }
 
-func TestAFreePlanKeysAnswerIsFullOrTheBasicsAndSaysWhich(t *testing.T) {
+func TestAFreePlanKeysAnswerIsFullOrRaisesTheBasicsAndSaysWhich(t *testing.T) {
 	if reason := freeRung().skipReason(); reason != "" {
 		t.Skip(reason)
 	}
 	f := answerFor(t, freeRung())
 	raw := f.raw
 
-	expired, ok := raw["trial_expired"].(bool)
+	capped, ok := raw["cap_reached"].(bool)
 	if !ok {
-		t.Fatalf("a free-plan key's answer carries trial_expired %v, want a boolean", raw["trial_expired"])
+		t.Fatalf("a free-plan key's answer carries cap_reached %v, want a boolean", raw["cap_reached"])
 	}
 	// The organization's first lookups each UTC day are answered in full, and
-	// the lookups past them with the basics: which half a run sees depends on
-	// how many lookups the other runs have used that day.
-	if _, hosting := raw["is_hosting"]; hosting == expired {
-		t.Errorf("is_hosting served: %v, trial_expired: %v; one must be the other's opposite", hosting, expired)
+	// the lookups past them with the basics, which the call raises as
+	// quota_exceeded: which half a run sees depends on how many lookups the
+	// other runs have used that day.
+	if (f.raised != nil) != capped {
+		t.Errorf("cap_reached is %v and the call raised %v; it raises exactly on a capped answer", capped, f.raised)
 	}
-	// is_vpn is in every full answer; the basics carry it only if the API serves
-	// it, and a result reads false where the wire left it out.
-	if _, vpn := raw["is_vpn"]; !vpn && !expired {
-		t.Errorf("a full answer (trial_expired false) carries no is_vpn")
+	if f.raised != nil && f.raised.Result != f.result {
+		t.Errorf("the raised error carries %+v, want the answer %+v", f.raised.Result, f.result)
 	}
-	if got := vpndetection.BoolValue(f.result.TrialExpired); got != expired {
-		t.Errorf("the result reads trial_expired %v, the wire served %v", got, expired)
+	if _, hosting := raw["is_hosting"]; hosting == capped {
+		t.Errorf("is_hosting served: %v, cap_reached: %v; one must be the other's opposite", hosting, capped)
+	}
+	// is_vpn is in every full answer, and in no capped one.
+	if _, vpn := raw["is_vpn"]; vpn == capped {
+		t.Errorf("is_vpn served: %v, cap_reached: %v; one must be the other's opposite", vpn, capped)
+	}
+	if got := vpndetection.BoolValue(f.result.CapReached); got != capped {
+		t.Errorf("the result reads cap_reached %v, the wire served %v", got, capped)
 	}
 }
 
@@ -178,13 +184,15 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 		t.Fatalf("LookupBatch: %v", err)
 	}
 
-	if got[probe].Err != nil {
-		t.Fatalf("a free-plan key's batch of one failed: %v", got[probe].Err)
-	}
 	results, _ := rec.jsonBody(t, "/batch")["results"].(map[string]any)
 	answer, _ := results[probe].(map[string]any)
-	if _, ok := answer["trial_expired"].(bool); !ok {
-		t.Errorf("the answer carries trial_expired %v, want a boolean", answer["trial_expired"])
+	capped, ok := answer["cap_reached"].(bool)
+	if !ok {
+		t.Errorf("the answer carries cap_reached %v, want a boolean", answer["cap_reached"])
+	}
+	// The entry is the answer, or that entry's quota_exceeded when it is capped.
+	if raised := cappedBy(got[probe].Err); (raised != nil) != capped || (raised == nil && got[probe].Err != nil) {
+		t.Errorf("cap_reached is %v and the entry is %+v, want its error exactly when it is true", capped, got[probe])
 	}
 }
 
@@ -252,7 +260,7 @@ func TestABogonIsAnsweredWithoutTouchingTheNetwork(t *testing.T) {
 	if !r.IsBogon {
 		t.Error("a private address must be answered locally")
 	}
-	if r.IsVpn {
+	if vpndetection.BoolValue(r.IsVpn) {
 		t.Error("a private address cannot be VPN infrastructure")
 	}
 	if !vpndetection.IsBogon("10.0.0.1") {
