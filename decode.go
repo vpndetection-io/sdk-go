@@ -101,12 +101,14 @@ var (
 )
 
 // The members the spec does not require that overlay.yaml keeps required, so a
-// v5 minor keeps their public types, by the Go type holding them: Unlimited's
-// answer carries no AS type, and it reads empty then. An answer without one is
-// read; a member present is checked as any other, and is refused as a number or
-// null.
+// v5 minor keeps their public types, by the Go type holding them: an answer
+// without the free plan's AS type reads it empty, and a free key's answer past
+// its day's full answers has no is_vpn, which reads false. An answer without
+// one is read; a member present is checked as any other, and is refused as a
+// number or null.
 var heldOptional = map[reflect.Type][]string{
-	reflect.TypeFor[Asn](): {"type"},
+	reflect.TypeFor[Asn]():            {"type"},
+	reflect.TypeFor[LookupResponse](): {"is_vpn"},
 }
 
 // The members the spec requires that overlay.yaml generates as pointers, so a

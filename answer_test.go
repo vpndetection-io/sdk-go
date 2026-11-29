@@ -311,7 +311,8 @@ func TestAnAnswerMissingARequiredMemberIsUnreadable(t *testing.T) {
 		call, body string
 	}{
 		{"Lookup", `{"ip":null,"is_vpn":false}`},
-		{"Lookup", `{"ip":"45.83.91.1"}`},
+		{"Lookup", `{"is_vpn":false}`},
+		{"Lookup", `{"ip":"45.83.91.1","is_vpn":null}`},
 		{"Lookup", `{"ip":"45.83.91.1","is_vpn":"yes"}`},
 		{"MyIP", `{"ip":"45.83.91.1","is_vpn":null}`},
 		{"Database.List", `{"databases":null}`},

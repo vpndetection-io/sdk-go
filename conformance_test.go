@@ -413,7 +413,15 @@ func assertAbsent(t *testing.T, result *Result, wire string) {
 	t.Helper()
 	field := wireField(t, result, wire)
 	if field.Kind() != reflect.Ptr {
-		t.Errorf("%s is not optional, so it cannot express absent-versus-false", wire)
+		// A member held at its public type (is_vpn, a bool) reads its empty
+		// value, and the result records that the wire left it out.
+		if !field.IsZero() {
+			t.Errorf("%s is held at its public type, so an absent one must read %v, not %v",
+				wire, reflect.Zero(field.Type()).Interface(), field.Interface())
+		}
+		if !slices.Contains(result.unserved, wire) {
+			t.Errorf("%s is not optional and the answer left it out, so unserved %v must name it", wire, result.unserved)
+		}
 		return
 	}
 	if !field.IsNil() {

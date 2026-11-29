@@ -108,7 +108,7 @@ func TestNewRefusesABaseURLWithNoScheme(t *testing.T) {
 	}
 }
 
-// An Unlimited answer, which carries no is_bot and no type in its AS.
+// The free plan's answer, which carries no is_bot and no type in its AS.
 func keylessBody(asnType string) string {
 	return `{"ip":"9.9.9.9","is_vpn":false,"is_relay":false,"is_tor":false,"is_anycast":false,` +
 		`"asn":{"asn":19281,"name":"Quad9","domain":"quad9.net",` + asnType + `"prefix":"9.9.9.0/24",` +
@@ -202,7 +202,7 @@ func TestAConditionOnTheASsTypeBlocksWhereTheAnswerCarriesIt(t *testing.T) {
 	}
 }
 
-// An is_bot condition on an Unlimited answer, which carries none, is reported
+// An is_bot condition on a free-plan answer, which carries none, is reported
 // by name and never matches; a request is not blocked for what its answer left out.
 func TestAnIsBotConditionIsReportedWhereTheAnswerLeavesItOut(t *testing.T) {
 	var requests atomic.Int32
@@ -231,5 +231,103 @@ func TestAResultBuiltByHandHasItsASsTypeServed(t *testing.T) {
 	}
 	if missing := middleware.MissingMembers(conditions, result); len(missing) != 0 {
 		t.Errorf("MissingMembers = %v, want none", missing)
+	}
+}
+
+// A free-plan key's answer past its organization's full answers for the day:
+// the basics, with no is_vpn and no type in its AS.
+const freeKeyBasicsBody = `{"ip":"9.9.9.9","is_relay":false,"is_tor":false,"is_anycast":false,` +
+	`"asn":{"asn":19281,"name":"Quad9","domain":"quad9.net","prefix":"9.9.9.0/24",` +
+	`"country":"US","rpki_status":"valid"},"trial_expired":true}`
+
+// A condition on is_vpn, which the basics leave out, is reported as a plan gap
+// and never matches: is_vpn reads false there, so a condition naming true would
+// pass quietly if the answer's silence were read as a value. The cached
+// answer says the same.
+func TestAnIsVpnConditionIsReportedWhereTheDaysFullAnswersAreSpent(t *testing.T) {
+	var requests atomic.Int32
+	client, err := vpndetection.New(vpndetection.WithBaseURL(serves(t, freeKeyBasicsBody, &requests).URL))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	conditions := middleware.Conditions{{"is_vpn": true}}
+	core, err := middleware.New(middleware.Options[string]{
+		Client:         client,
+		BlockCondition: conditions,
+		OnMissingField: middleware.MissingFieldError,
+	}, selectorOf(publicIP))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for range 2 {
+		lookup, err := core.Evaluate(t.Context(), "request")
+		if err == nil || !strings.Contains(err.Error(), "is_vpn") {
+			t.Fatalf("Evaluate = %v, %+v, want an error naming is_vpn", err, lookup)
+		}
+	}
+	result, err := client.Lookup(t.Context(), publicIP)
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	if middleware.Matches(conditions, result) {
+		t.Error("an is_vpn the answer does not carry matched")
+	}
+	if missing := middleware.MissingMembers(conditions, result); len(missing) != 1 || missing[0] != "is_vpn" {
+		t.Errorf("MissingMembers = %v, want [is_vpn]", missing)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("the origin got %d requests, want 1: the cached answer must carry what it left out", got)
+	}
+}
+
+// Under the default action the request goes through, warned about once, rather
+// than blocked for what its answer left out.
+func TestARequestIsNotBlockedForAnIsVpnItsAnswerLeftOut(t *testing.T) {
+	var requests atomic.Int32
+	var warnings strings.Builder
+	core, err := middleware.New(middleware.Options[string]{
+		BaseURL:        serves(t, freeKeyBasicsBody, &requests).URL,
+		BlockCondition: middleware.Conditions{{"is_vpn": true}},
+		Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
+	}, selectorOf(publicIP))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for range 2 {
+		lookup, err := core.Evaluate(t.Context(), "request")
+		if err != nil || lookup.Err != nil || lookup.Blocked {
+			t.Fatalf("Evaluate = %+v, %v, want an answer that does not block", lookup, err)
+		}
+	}
+	if got := strings.Count(warnings.String(), "is_vpn"); got != 1 {
+		t.Errorf("warned %d times naming is_vpn (%q), want once", got, warnings.String())
+	}
+}
+
+// The same condition under an answer that carries is_vpn decides on it, so the
+// report above is the answer's silence and not the condition's.
+func TestAnIsVpnConditionBlocksWhereTheAnswerCarriesIt(t *testing.T) {
+	for isVpn, blocked := range map[string]bool{"true": true, "false": false} {
+		var requests atomic.Int32
+		var warnings strings.Builder
+		body := strings.Replace(freeKeyBasicsBody, `"is_relay"`, `"is_vpn":`+isVpn+`,"is_relay"`, 1)
+		core, err := middleware.New(middleware.Options[string]{
+			BaseURL:        serves(t, body, &requests).URL,
+			BlockCondition: middleware.Conditions{{"is_vpn": true}},
+			Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
+		}, selectorOf(publicIP))
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		lookup, err := core.Evaluate(t.Context(), "request")
+		if err != nil || lookup.Err != nil {
+			t.Fatalf("is_vpn %s: Evaluate: %v, %v", isVpn, err, lookup.Err)
+		}
+		if lookup.Blocked != blocked {
+			t.Errorf("is_vpn %s: Blocked = %v, want %v", isVpn, lookup.Blocked, blocked)
+		}
+		if warnings.Len() != 0 {
+			t.Errorf("is_vpn %s: warned %q, want nothing: the answer carries is_vpn", isVpn, warnings.String())
+		}
 	}
 }

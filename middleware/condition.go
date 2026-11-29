@@ -93,7 +93,8 @@ func Matches(conditions Conditions, result *vpndetection.Result) bool {
 }
 
 // The wire paths the answer left out although the member's Go type is not
-// optional (asn.type on Unlimited), which are absent whatever the value reads.
+// optional (asn.type on the free plan, is_vpn past a free key's full answers
+// for the day), which are absent whatever the value reads.
 func unservedBy(result *vpndetection.Result) map[string]bool {
 	paths := map[string]bool{}
 	for _, path := range held.Unserved(result) {
@@ -112,9 +113,12 @@ func unservedBy(result *vpndetection.Result) map[string]bool {
 // checked: a detail object present but empty is a real answer meaning the flag
 // is false, not a plan gap.
 //
-// The AS's type is the one member that is absent without being nil: its Go
-// type stays a string until the next major, so it reads empty on Unlimited,
-// and what tells that from a served empty string is what the answer carried.
+// The AS's type and is_vpn are the members that are absent without being nil:
+// their Go types stay a string and a bool until the next major, so they read
+// empty and false where the answer left them out (the type on the free plan,
+// is_vpn past a free key's full answers for the day, when trial_expired is
+// true), and what tells that from a served empty string or a served false is
+// what the answer carried.
 //
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API

@@ -31,7 +31,7 @@ type (
 	Location = api.Location
 	// Asn is the AS announcing the address, on every answer, with or without a
 	// key: Asn is 0 where none does. Its Type, the kind of network, is a paid
-	// plan's, and reads empty on Unlimited.
+	// plan's, and reads empty on the free plan.
 	Asn = api.Asn
 	// Company is who uses the address, on a paid plan.
 	Company = api.Company
@@ -69,15 +69,18 @@ const (
 // not check", so nil and false are genuinely different answers: nil is "not in
 // your plan", false is "checked, and no". BoolValue collapses the two for
 // callers who only want to know whether an address is flagged. The same holds
-// inside a shared object, so Location.City is nil on Unlimited.
+// inside a shared object, so Location.City is nil on the free plan.
 //
 // A detail object that is present but empty means the flag above it is false. A
 // populated one always carries every one of its keys, empty values included.
 // Web is a list of the services seen, empty when IsWeb is false.
 //
-// Asn.Type, on a paid plan or the trial, keeps the non-optional string it had
-// until the next major: on Unlimited it reads "", which is absent as well,
-// though never nil. The middleware package reads it as absent.
+// Asn.Type and IsVpn keep the plain string and bool they have until the next
+// major. Asn.Type reads "" on the free plan, which is absent as well, though
+// never nil. IsVpn is absent from a free key's answer past its organization's
+// full answers for the day, when TrialExpired is true, and reads false then: a
+// false there means "not in this answer", never "not a VPN". The middleware
+// package reads both as absent.
 type Result struct {
 	// The answer as it was served, with the wire's own optionality intact. Its
 	// fields are promoted, so r.IsVpn and r.Vpn read straight off the Result.
