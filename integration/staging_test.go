@@ -6,7 +6,6 @@ package integration
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -97,10 +96,8 @@ type fact struct {
 
 type fixture struct {
 	rung rung
-	// The answer: a Lookup's result, or the Result of the quota_exceeded a capped
-	// answer raised, which is then also in raised.
+	// The answer: a Lookup's result.
 	result     *vpndetection.Result
-	raised     *vpndetection.Error
 	raw        map[string]any
 	carriedKey bool
 }
@@ -140,19 +137,12 @@ func answerFor(t *testing.T, r rung) *fixture {
 
 	client, rec := clientFor(t, r)
 	result, err := client.Lookup(t.Context(), probe)
-	raised := cappedBy(err)
-	if raised != nil && r.tier == "free" {
-		// The free key's organization may be past its full answers for the day,
-		// and then the call raises with the basics as its result.
-		result, err = raised.Result, nil
-	}
 	if err != nil {
 		t.Fatalf("%s: Lookup(%s): %v", r.tier, probe, err)
 	}
 	got := &fixture{
 		rung:       r,
 		result:     result,
-		raised:     raised,
 		raw:        rec.jsonBody(t, "/"+probe),
 		carriedKey: rec.carriedKey(),
 	}
@@ -175,33 +165,15 @@ func assertServedByTier(t *testing.T, f *fixture) {
 		t.Errorf("%s: a served answer is not a local one", f.rung.tier)
 	}
 	assertShape(t, f.rung.tier, f.result, f.raw)
-	// Every answer to a key says whether it is capped, and none without one does.
+	// Every answer to a key says cap_reached, and always false: a key past its
+	// quota is refused with a 429 instead. None without a key says it at all.
 	capped, carried := f.raw["cap_reached"].(bool)
 	if carried != (f.rung.secret != "") {
 		t.Errorf("%s: cap_reached is %v, want a boolean exactly on an answer to a key", f.rung.tier, f.raw["cap_reached"])
 	}
-	if carried && (f.result.CapReached == nil || *f.result.CapReached != capped || (f.raised != nil) != capped) {
-		t.Errorf("%s: cap_reached %v on the wire, the result reads %v and the call raised %v",
-			f.rung.tier, capped, f.result.CapReached, f.raised)
+	if carried && (capped || f.result.CapReached == nil || *f.result.CapReached) {
+		t.Errorf("%s: cap_reached %v on the wire and the result reads %v, want false", f.rung.tier, capped, f.result.CapReached)
 	}
-}
-
-// The quota_exceeded a capped answer raised, carrying that answer, or nil for
-// any other outcome.
-func cappedBy(err error) *vpndetection.Error {
-	var raised *vpndetection.Error
-	if errors.As(err, &raised) && raised.Kind == vpndetection.KindQuotaExceeded && raised.Result != nil &&
-		vpndetection.BoolValue(raised.Result.CapReached) {
-		return raised
-	}
-	return nil
-}
-
-// Reports whether an answer is a capped one, the basics, which cap_reached true
-// marks.
-func spent(raw map[string]any) bool {
-	capped, _ := raw["cap_reached"].(bool)
-	return capped
 }
 
 // Holds on every plan: presence is the plan, the value is the answer.
@@ -210,8 +182,8 @@ func assertShape(t *testing.T, tier string, r *vpndetection.Result, raw map[stri
 	if _, ok := raw["ip"].(string); !ok {
 		t.Errorf("%s: ip is %v, want a string", tier, raw["ip"])
 	}
-	// is_vpn is on every answer but a capped one, which says so with cap_reached
-	// true; the result holds nil where the wire left it out.
+	// is_vpn is on every answer to a key; the result holds nil, never false, where
+	// the wire left it out.
 	if value, present := raw["is_vpn"]; present {
 		served, ok := value.(bool)
 		if !ok {
@@ -220,10 +192,13 @@ func assertShape(t *testing.T, tier string, r *vpndetection.Result, raw map[stri
 		if r.IsVpn == nil || *r.IsVpn != served {
 			t.Errorf("%s: is_vpn was %v on the wire and %v on the result", tier, served, r.IsVpn)
 		}
-	} else if !spent(raw) {
-		t.Errorf("%s: is_vpn is absent, and cap_reached is not true", tier)
-	} else if r.IsVpn != nil {
-		t.Errorf("%s: is_vpn is absent from the wire and the result reads %v", tier, *r.IsVpn)
+	} else {
+		if tier != unauthRung().tier {
+			t.Errorf("%s: is_vpn is absent from the answer to a key", tier)
+		}
+		if r.IsVpn != nil {
+			t.Errorf("%s: is_vpn is absent from the wire and the result reads %v", tier, *r.IsVpn)
+		}
 	}
 
 	for name, spec := range members {

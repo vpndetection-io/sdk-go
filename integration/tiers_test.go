@@ -18,11 +18,10 @@ import (
 
 // Ascending, one rung per plan tier. widens is what the rung promises against
 // whichever observable rung sits below it: the first paid tier serves strictly
-// more than no key; every paid plan answers the same fields, so a higher paid
-// tier only keeps what the one under it serves. The free rung's key is on the
-// free plan: its answer has every field while its organization's full answers
-// for the UTC day last, and the basics after, so it promises nothing and is
-// never the rung a later one is compared against.
+// more than the free key; every paid plan answers the same fields, so a higher
+// paid tier only keeps what the one under it serves. The free rung's key is on
+// the free plan: its answer is the core answer on its organization's quota, so
+// it serves at least what the rung below it does and promises no more.
 //
 // Field COUNTS are deliberately absent. Pinning "starter answers seven fields"
 // turns a pricing change into a red SDK build; the relation between the tiers is
@@ -80,8 +79,7 @@ func unauthRung() rung {
 	return rungs[0]
 }
 
-// A key on the free plan, whose organization's first lookups each UTC day answer
-// every field.
+// A key on the free plan, which answers the core answer and no paid field.
 func freeRung() rung {
 	return rungs[1]
 }

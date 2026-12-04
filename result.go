@@ -65,13 +65,13 @@ const (
 // Result is what a lookup answers.
 //
 // A pointer member is one the answer does not carry: your plan does not
-// include it, or the answer is a capped one (see CapReached). It never means
-// "we could not check", so nil and false are genuinely different answers: nil is
-// "not in this answer", false is "checked, and no". BoolValue collapses the two
-// for callers who only want to know whether an address is flagged. IsVpn and
-// Asn.Type are pointers too, so a capped answer's basics never read as "not a
-// VPN" or as an empty AS type. The same holds inside a shared object, so
-// Location.City is nil on the free plan.
+// include it. It never means "we could not check", so nil and false are
+// genuinely different answers: nil is "not in this answer", false is "checked,
+// and no". BoolValue collapses the two for callers who only want to know
+// whether an address is flagged. IsVpn and Asn.Type are pointers too, so an
+// answer that leaves either out never reads as "not a VPN" or as an empty AS
+// type. The same holds inside a shared object, so Location.City is nil on a
+// free key, whose answer has the country alone.
 //
 // A detail object that is present but empty means the flag above it is false. A
 // populated one always carries every one of its keys, empty values included.

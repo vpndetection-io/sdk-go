@@ -376,8 +376,7 @@ type ApikeyList struct {
 	Rc   string         `json:"rc"`
 }
 
-// Asn The autonomous system that announces the address. Every answer, with or
-// without a key.
+// Asn The autonomous system that announces the address. Every answer.
 // Each field is present whenever the object is: `asn` is 0 and the rest
 // empty where no announcement covers the address.
 type Asn struct {
@@ -927,8 +926,7 @@ type EntitlementError struct {
 type EntitlementPlan struct {
 	// Key The plan the organization is on, as an identifier that is never
 	// renamed or reused: `free` for the free plan, or a paid plan's key.
-	// Compare against it and show `name`. On `free`, usage counts the UTC
-	// day's lookups answered with every field. The Data plan is a key
+	// Compare against it and show `name`. The Data plan is a key
 	// per quota (`data_1`, `data_2` and on), each named Data.
 	//
 	//
@@ -960,10 +958,11 @@ type EntitlementPlanTier string
 
 // EntitlementUsage defines model for EntitlementUsage.
 type EntitlementUsage struct {
-	// HardLimit Where full answers stop: past it, a paid key is answered with
-	// the basics and `cap_reached: true`, uncharged, until the
-	// window ends or the cap is raised. NULL means never, which is the
-	// normal state of an uncapped paid plan and is not the same as zero.
+	// HardLimit Where the plan's answers stop: past it, a key is refused with a
+	// `429` without `Retry-After`, uncharged, until the window ends or
+	// the cap is raised. On the free plan it is the quota. NULL means
+	// never, which is the
+	// normal state of a paid plan with no overage cap and is not the same as zero.
 	// Above the quota and below this, requests are served and billed as
 	// overage.
 	HardLimit *int64 `json:"hard_limit"`
@@ -975,12 +974,10 @@ type EntitlementUsage struct {
 	// API gates on, and it can lag by a few seconds.
 	Requests int64 `json:"requests"`
 
-	// WindowEnd When the allowance next resets. On the free plan, the start of the
-	// next UTC day.
+	// WindowEnd When the quota next resets.
 	WindowEnd time.Time `json:"window_end"`
 
-	// WindowStart When the current allowance period began. On the free plan, the
-	// start of the UTC day.
+	// WindowStart When the current quota's window began.
 	WindowStart time.Time `json:"window_start"`
 }
 
@@ -1002,7 +999,7 @@ type Identity struct {
 }
 
 // Location Where the address is: the fields of our IP Country database on every
-// answer, with or without a key, and our IP Geolocation database's finer
+// answer, and our IP Geolocation database's finer
 // ones on a paid plan. Each field your plan includes is present whenever
 // the object is, so an address in no country, or a private one, answers
 // empty strings and zeros.
@@ -1117,9 +1114,8 @@ type LookupError struct {
 }
 
 // LookupResponse The union of every tier's answer. Every answer carries `ip`, `is_bogon`,
-// the Tor and relay members, `is_anycast`, `hostname`, `location` and
-// `asn`, with or without a key, and `is_vpn` all but a free-plan key's past
-// its day's full answers;
+// the Tor and relay members, `is_anycast`, `hostname`, `location`,
+// `asn` and `is_vpn`;
 // each remaining field is present when your tier includes it, and absent
 // otherwise. A client that must work across plans should treat an absent
 // flag as unknown rather than as `false`.
@@ -1129,8 +1125,7 @@ type LookupResponse struct {
 	// strings where no record covers the address.
 	Abuse *AbuseContact `json:"abuse,omitempty"`
 
-	// Asn The autonomous system that announces the address. Every answer, with or
-	// without a key.
+	// Asn The autonomous system that announces the address. Every answer.
 	// Each field is present whenever the object is: `asn` is 0 and the rest
 	// empty where no announcement covers the address.
 	Asn *Asn `json:"asn,omitempty"`
@@ -1141,12 +1136,10 @@ type LookupResponse struct {
 	// Bot Detail for `is_bot`. Empty when false. On a paid plan.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer to a key, and on no other: `false` while the answer
-	// has every field, `true` once its organization's allowance is used
-	// and the answer has the basics: a free-plan key's full answers for
-	// the UTC day, or a paid key's quota or overage cap. A paid key's
-	// lookups answered past it are not billed, and raising or removing the
-	// cap in Billing turns it `false` again.
+	// CapReached On every answer, `false`: a key past its organization's quota, or a
+	// paid key's overage cap, is refused with a `429` rather than answered
+	// (since 2026-12-04), and the member stays for the clients that read
+	// it.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Carrier Detail for `is_carrier`. Empty when false. On a paid plan.
@@ -1169,7 +1162,7 @@ type LookupResponse struct {
 	// Hosting Detail for `is_hosting`. Empty when false. On a paid plan.
 	Hosting *ClassDetail `json:"hosting,omitempty"`
 
-	// Hostname The name the address's reverse DNS (PTR) record points to, from our IP RDNS database; an empty string when it has none. Every answer, with or without a key.
+	// Hostname The name the address's reverse DNS (PTR) record points to, from our IP RDNS database; an empty string when it has none. Every answer.
 	//
 	// Example:
 	Hostname *string `json:"hostname,omitempty"`
@@ -1179,7 +1172,7 @@ type LookupResponse struct {
 	// Example: 1.1.1.1
 	IP string `json:"ip"`
 
-	// IsAnycast Whether the address is announced from many places at once, as a public DNS resolver's or a CDN's edge is. Every answer, with or without a key.
+	// IsAnycast Whether the address is announced from many places at once, as a public DNS resolver's or a CDN's edge is. Every answer.
 	IsAnycast *bool `json:"is_anycast,omitempty"`
 
 	// IsBittorrent Whether a BitTorrent client was seen on the address in the last 90 days. On a paid plan.
@@ -1187,7 +1180,7 @@ type LookupResponse struct {
 
 	// IsBogon Whether the address is reserved space (RFC 1918, loopback, link-local,
 	// documentation ranges and their IPv6 equivalents), answered from the
-	// address alone. Every answer, with or without a key.
+	// address alone. Every answer.
 	IsBogon *bool `json:"is_bogon,omitempty"`
 
 	// IsBot Whether an automated client uses the address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan.
@@ -1214,7 +1207,7 @@ type LookupResponse struct {
 	// IsPubproxy Whether a public proxy, one anyone can connect through, listens on the address or sends its traffic out from it. On a paid plan.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
-	// IsRelay Whether the address is privacy relay or enterprise web gateway egress, such as iCloud Private Relay or Zscaler. Every answer, with or without a key.
+	// IsRelay Whether the address is privacy relay or enterprise web gateway egress, such as iCloud Private Relay or Zscaler. Every answer.
 	IsRelay *bool `json:"is_relay,omitempty"`
 
 	// IsResproxy Whether the address was seen in a residential proxy pool. On a paid plan.
@@ -1229,20 +1222,19 @@ type LookupResponse struct {
 	// IsSSH Whether an SSH server answered on the address. On a paid plan.
 	IsSSH *bool `json:"is_ssh,omitempty"`
 
-	// IsTor Whether the address is a Tor node. Every answer, with or without a key.
+	// IsTor Whether the address is a Tor node. Every answer.
 	IsTor *bool `json:"is_tor,omitempty"`
 
 	// IsVpn Whether the address is VPN infrastructure. Keys off presence in the
 	// VPN dataset, so an unattributed range with no provider is still
-	// `true`. Absent from a free-plan key's answer past its day's full
-	// answers.
+	// `true`.
 	IsVpn *bool `json:"is_vpn,omitempty"`
 
 	// IsWeb Whether a web server answered on the address, on port 80 or 443. On a paid plan.
 	IsWeb *bool `json:"is_web,omitempty"`
 
 	// Location Where the address is: the fields of our IP Country database on every
-	// answer, with or without a key, and our IP Geolocation database's finer
+	// answer, and our IP Geolocation database's finer
 	// ones on a paid plan. Each field your plan includes is present whenever
 	// the object is, so an address in no country, or a private one, answers
 	// empty strings and zeros.
@@ -1254,7 +1246,7 @@ type LookupResponse struct {
 	// Pubproxy Detail for `is_pubproxy`. Empty when false. On a paid plan.
 	Pubproxy *PubproxyDetail `json:"pubproxy,omitempty"`
 
-	// Relay Detail for `is_relay`. Empty when false. Every answer, with or without a key.
+	// Relay Detail for `is_relay`. Empty when false. Every answer.
 	Relay *ClassDetail `json:"relay,omitempty"`
 
 	// Resproxy Detail for `is_resproxy`. Empty when false. On a paid plan.
@@ -1809,7 +1801,7 @@ type DatabaseMetadataParams struct {
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
 	// UserAgent The `User-Agent` header of the request you are deciding on. With
-	// every field, on a paid plan or a free key's full answers, the answer then carries
+	// every field, on a paid plan, the answer then carries
 	// `user_agent`: the agent it names, and whether this address bears
 	// that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
@@ -1845,7 +1837,7 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
 	// UserAgent The `User-Agent` header of the request you are deciding on. With
-	// every field, on a paid plan or a free key's full answers, the answer then carries
+	// every field, on a paid plan, the answer then carries
 	// `user_agent`: the agent it names, and whether this address bears
 	// that out. Never kept, and nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
@@ -2000,7 +1992,7 @@ type ClientInterface interface {
 	// MyEntitlement Plan and usage
 	//
 	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's allowance in the current window.
+	// been spent against that plan's quota in its current window.
 	//
 	// Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 	MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2135,16 +2127,15 @@ type ClientInterface interface {
 	// normalized form. An address that could not be answered sits in `errors`
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
-	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics and `cap_reached` `true`, in `results`.
+	// there. A quota or overage cap reached part way through refuses each
+	// remaining entry, a `429` in `errors`, as the single lookup would.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
-	// call carries `Retry-After` unless a lookup with no key is past its
-	// address's daily allowance: the batch is admitted or refused whole,
-	// never per entry.
+	// call always carries `Retry-After`: the batch is admitted or refused
+	// whole by the rate limit, never per entry.
 	//
-	// A batch needs a paid plan: without a key the call is refused with `401`,
-	// and with a key on the free plan with `402`, unless it names one address,
+	// A batch needs a paid plan: a key on the free plan is refused with `402`,
+	// unless the batch names one address,
 	// which is answered as `GET /{ip}` would answer it, under the same rate
 	// limit. The free plan looks up one address at a time.
 	//
@@ -2165,16 +2156,15 @@ type ClientInterface interface {
 	// normalized form. An address that could not be answered sits in `errors`
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
-	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics and `cap_reached` `true`, in `results`.
+	// there. A quota or overage cap reached part way through refuses each
+	// remaining entry, a `429` in `errors`, as the single lookup would.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
-	// call carries `Retry-After` unless a lookup with no key is past its
-	// address's daily allowance: the batch is admitted or refused whole,
-	// never per entry.
+	// call always carries `Retry-After`: the batch is admitted or refused
+	// whole by the rate limit, never per entry.
 	//
-	// A batch needs a paid plan: without a key the call is refused with `401`,
-	// and with a key on the free plan with `402`, unless it names one address,
+	// A batch needs a paid plan: a key on the free plan is refused with `402`,
+	// unless the batch names one address,
 	// which is answered as `GET /{ip}` would answer it, under the same rate
 	// limit. The free plan looks up one address at a time.
 	//
@@ -2383,10 +2373,10 @@ type ClientInterface interface {
 	// LookupIP Lookup
 	//
 	// Answers what is known about a single IPv4 or IPv6 address. Which fields
-	// come back is decided by the presented key; with no key, on the free
-	// plan, the answer is `ip`, `is_vpn`, the Tor and relay members,
-	// `is_anycast`, `hostname`, `location` and `asn`; a free-plan key past its
-	// day's full answers gets the same without `is_vpn`.
+	// come back is decided by the presented key: on the free plan `ip`,
+	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
+	// `location` and `asn`, on a paid plan every field, each until its
+	// organization's quota is used.
 	//
 	// Corresponds with GET /{ip} (the `LookupIP` operationId).
 	LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2509,7 +2499,7 @@ func (c *Client) DatabaseMetadata(ctx context.Context, params *DatabaseMetadataP
 // MyEntitlement Plan and usage
 //
 // Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's allowance in the current window.
+// been spent against that plan's quota in its current window.
 //
 // Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 func (c *Client) MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2744,16 +2734,15 @@ func (c *Client) AccountOrgMembers(ctx context.Context, reqEditors ...RequestEdi
 // normalized form. An address that could not be answered sits in `errors`
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
-// there. An overage cap reached part way through answers the remaining
-// entries with the basics and `cap_reached` `true`, in `results`.
+// there. A quota or overage cap reached part way through refuses each
+// remaining entry, a `429` in `errors`, as the single lookup would.
 //
 // The call itself fails only for the reasons below, and a `429` on the
-// call carries `Retry-After` unless a lookup with no key is past its
-// address's daily allowance: the batch is admitted or refused whole,
-// never per entry.
+// call always carries `Retry-After`: the batch is admitted or refused
+// whole by the rate limit, never per entry.
 //
-// A batch needs a paid plan: without a key the call is refused with `401`,
-// and with a key on the free plan with `402`, unless it names one address,
+// A batch needs a paid plan: a key on the free plan is refused with `402`,
+// unless the batch names one address,
 // which is answered as `GET /{ip}` would answer it, under the same rate
 // limit. The free plan looks up one address at a time.
 //
@@ -2784,16 +2773,15 @@ func (c *Client) LookupBatchWithBody(ctx context.Context, contentType string, bo
 // normalized form. An address that could not be answered sits in `errors`
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
-// there. An overage cap reached part way through answers the remaining
-// entries with the basics and `cap_reached` `true`, in `results`.
+// there. A quota or overage cap reached part way through refuses each
+// remaining entry, a `429` in `errors`, as the single lookup would.
 //
 // The call itself fails only for the reasons below, and a `429` on the
-// call carries `Retry-After` unless a lookup with no key is past its
-// address's daily allowance: the batch is admitted or refused whole,
-// never per entry.
+// call always carries `Retry-After`: the batch is admitted or refused
+// whole by the rate limit, never per entry.
 //
-// A batch needs a paid plan: without a key the call is refused with `401`,
-// and with a key on the free plan with `402`, unless it names one address,
+// A batch needs a paid plan: a key on the free plan is refused with `402`,
+// unless the batch names one address,
 // which is answered as `GET /{ip}` would answer it, under the same rate
 // limit. The free plan looks up one address at a time.
 //
@@ -3112,10 +3100,10 @@ func (c *Client) OauthTokenWithFormdataBody(ctx context.Context, body OauthToken
 // LookupIP Lookup
 //
 // Answers what is known about a single IPv4 or IPv6 address. Which fields
-// come back is decided by the presented key; with no key, on the free
-// plan, the answer is `ip`, `is_vpn`, the Tor and relay members,
-// `is_anycast`, `hostname`, `location` and `asn`; a free-plan key past its
-// day's full answers gets the same without `is_vpn`.
+// come back is decided by the presented key: on the free plan `ip`,
+// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
+// `location` and `asn`, on a paid plan every field, each until its
+// organization's quota is used.
 //
 // Corresponds with GET /{ip} (the `LookupIP` operationId).
 func (c *Client) LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4239,7 +4227,7 @@ type ClientWithResponsesInterface interface {
 	// MyEntitlementWithResponse Plan and usage
 	//
 	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's allowance in the current window.
+	// been spent against that plan's quota in its current window.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4390,16 +4378,15 @@ type ClientWithResponsesInterface interface {
 	// normalized form. An address that could not be answered sits in `errors`
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
-	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics and `cap_reached` `true`, in `results`.
+	// there. A quota or overage cap reached part way through refuses each
+	// remaining entry, a `429` in `errors`, as the single lookup would.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
-	// call carries `Retry-After` unless a lookup with no key is past its
-	// address's daily allowance: the batch is admitted or refused whole,
-	// never per entry.
+	// call always carries `Retry-After`: the batch is admitted or refused
+	// whole by the rate limit, never per entry.
 	//
-	// A batch needs a paid plan: without a key the call is refused with `401`,
-	// and with a key on the free plan with `402`, unless it names one address,
+	// A batch needs a paid plan: a key on the free plan is refused with `402`,
+	// unless the batch names one address,
 	// which is answered as `GET /{ip}` would answer it, under the same rate
 	// limit. The free plan looks up one address at a time.
 	//
@@ -4420,16 +4407,15 @@ type ClientWithResponsesInterface interface {
 	// normalized form. An address that could not be answered sits in `errors`
 	// with the status and message the single lookup would have given, and
 	// never disturbs the others: a string that is not an address is a `400`
-	// there. An overage cap reached part way through answers the remaining
-	// entries with the basics and `cap_reached` `true`, in `results`.
+	// there. A quota or overage cap reached part way through refuses each
+	// remaining entry, a `429` in `errors`, as the single lookup would.
 	//
 	// The call itself fails only for the reasons below, and a `429` on the
-	// call carries `Retry-After` unless a lookup with no key is past its
-	// address's daily allowance: the batch is admitted or refused whole,
-	// never per entry.
+	// call always carries `Retry-After`: the batch is admitted or refused
+	// whole by the rate limit, never per entry.
 	//
-	// A batch needs a paid plan: without a key the call is refused with `401`,
-	// and with a key on the free plan with `402`, unless it names one address,
+	// A batch needs a paid plan: a key on the free plan is refused with `402`,
+	// unless the batch names one address,
 	// which is answered as `GET /{ip}` would answer it, under the same rate
 	// limit. The free plan looks up one address at a time.
 	//
@@ -4642,10 +4628,10 @@ type ClientWithResponsesInterface interface {
 	// LookupIPWithResponse Lookup
 	//
 	// Answers what is known about a single IPv4 or IPv6 address. Which fields
-	// come back is decided by the presented key; with no key, on the free
-	// plan, the answer is `ip`, `is_vpn`, the Tor and relay members,
-	// `is_anycast`, `hostname`, `location` and `asn`; a free-plan key past its
-	// day's full answers gets the same without `is_vpn`.
+	// come back is decided by the presented key: on the free plan `ip`,
+	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
+	// `location` and `asn`, on a paid plan every field, each until its
+	// organization's quota is used.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -6167,7 +6153,7 @@ func (c *ClientWithResponses) DatabaseMetadataWithResponse(ctx context.Context, 
 // MyEntitlementWithResponse Plan and usage
 //
 // Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's allowance in the current window.
+// been spent against that plan's quota in its current window.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6378,16 +6364,15 @@ func (c *ClientWithResponses) AccountOrgMembersWithResponse(ctx context.Context,
 // normalized form. An address that could not be answered sits in `errors`
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
-// there. An overage cap reached part way through answers the remaining
-// entries with the basics and `cap_reached` `true`, in `results`.
+// there. A quota or overage cap reached part way through refuses each
+// remaining entry, a `429` in `errors`, as the single lookup would.
 //
 // The call itself fails only for the reasons below, and a `429` on the
-// call carries `Retry-After` unless a lookup with no key is past its
-// address's daily allowance: the batch is admitted or refused whole,
-// never per entry.
+// call always carries `Retry-After`: the batch is admitted or refused
+// whole by the rate limit, never per entry.
 //
-// A batch needs a paid plan: without a key the call is refused with `401`,
-// and with a key on the free plan with `402`, unless it names one address,
+// A batch needs a paid plan: a key on the free plan is refused with `402`,
+// unless the batch names one address,
 // which is answered as `GET /{ip}` would answer it, under the same rate
 // limit. The free plan looks up one address at a time.
 //
@@ -6414,16 +6399,15 @@ func (c *ClientWithResponses) LookupBatchWithBodyWithResponse(ctx context.Contex
 // normalized form. An address that could not be answered sits in `errors`
 // with the status and message the single lookup would have given, and
 // never disturbs the others: a string that is not an address is a `400`
-// there. An overage cap reached part way through answers the remaining
-// entries with the basics and `cap_reached` `true`, in `results`.
+// there. A quota or overage cap reached part way through refuses each
+// remaining entry, a `429` in `errors`, as the single lookup would.
 //
 // The call itself fails only for the reasons below, and a `429` on the
-// call carries `Retry-After` unless a lookup with no key is past its
-// address's daily allowance: the batch is admitted or refused whole,
-// never per entry.
+// call always carries `Retry-After`: the batch is admitted or refused
+// whole by the rate limit, never per entry.
 //
-// A batch needs a paid plan: without a key the call is refused with `401`,
-// and with a key on the free plan with `402`, unless it names one address,
+// A batch needs a paid plan: a key on the free plan is refused with `402`,
+// unless the batch names one address,
 // which is answered as `GET /{ip}` would answer it, under the same rate
 // limit. The free plan looks up one address at a time.
 //
@@ -6702,10 +6686,10 @@ func (c *ClientWithResponses) OauthTokenWithFormdataBodyWithResponse(ctx context
 // LookupIPWithResponse Lookup
 //
 // Answers what is known about a single IPv4 or IPv6 address. Which fields
-// come back is decided by the presented key; with no key, on the free
-// plan, the answer is `ip`, `is_vpn`, the Tor and relay members,
-// `is_anycast`, `hostname`, `location` and `asn`; a free-plan key past its
-// day's full answers gets the same without `is_vpn`.
+// come back is decided by the presented key: on the free plan `ip`,
+// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
+// `location` and `asn`, on a paid plan every field, each until its
+// organization's quota is used.
 //
 // Returns a wrapper object for the known response body format(s).
 //

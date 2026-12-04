@@ -11,13 +11,14 @@ import (
 // goroutine, and the process with it, after New returned.
 const minCacheTTL = 100 * time.Nanosecond
 
-// cappedTTL is the longest a capped answer is cached.
+// cappedTTL is the longest an answer whose CapReached is true is cached.
 const cappedTTL = time.Minute
 
-// answerCache holds each address's answer for the client's TTL. A capped answer
-// can change as soon as the organization's day, plan or cap does, so it stays a
-// minute at most. It is still cached, and raises again on every hit, or a busy
-// process would send every repeat of an address to the API.
+// answerCache holds each address's answer for the client's TTL. An answer whose
+// CapReached is true can change as soon as the organization's quota resets or
+// its plan or overage cap changes, so it stays a minute at most. It is still
+// cached, and raises again on every hit, or a busy process would send every
+// repeat of an address to the API.
 //
 // An answer is held under the address and the user agent sent with it: one
 // with an agent carries that agent's verdict, so it is kept apart from the

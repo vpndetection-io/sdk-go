@@ -1,6 +1,6 @@
 // A smoke test against the real API, skipped unless VPNDETECTION_LIVE=1 so a
 // normal `go test` stays offline and costs no quota. Set VPNDETECTION_API_KEY
-// to exercise a key's fields; without one it runs without a key.
+// to the key to query with.
 //
 //	VPNDETECTION_LIVE=1 go test -run TestLive -v ./...
 

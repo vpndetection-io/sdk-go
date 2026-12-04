@@ -89,11 +89,6 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 			continue
 		}
 		lower := tierFields(below.raw)
-		// The free rung's basics, capped past its organization's full answers for
-		// the day, carry no is_vpn, which every rung under it serves.
-		if r.tier == "free" && spent(f.raw) {
-			delete(lower, "is_vpn")
-		}
 		for field := range lower {
 			if _, ok := fields[field]; !ok {
 				t.Errorf("%s drops %s, which %s serves", r.tier, field, below.rung.tier)
@@ -105,42 +100,47 @@ func TestEachTierServesASupersetOfTheTierBelow(t *testing.T) {
 			t.Errorf("%s answers %d field(s) and %s answers %d, so it is no wider",
 				r.tier, len(fields), below.rung.tier, len(lower))
 		}
-		if r.tier != "free" {
-			below = f
-		}
+		below = f
 	}
 }
 
-func TestAFreePlanKeysAnswerIsFullOrRaisesTheBasicsAndSaysWhich(t *testing.T) {
+// A free key's answer is the core answer: is_vpn, and no paid member, whatever
+// the organization has used of its quota. It is never a capped one.
+func TestAFreePlanKeysAnswerIsTheCoreAnswerWithNoPaidMember(t *testing.T) {
 	if reason := freeRung().skipReason(); reason != "" {
 		t.Skip(reason)
 	}
 	f := answerFor(t, freeRung())
 	raw := f.raw
 
-	capped, ok := raw["cap_reached"].(bool)
-	if !ok {
-		t.Fatalf("a free-plan key's answer carries cap_reached %v, want a boolean", raw["cap_reached"])
+	if capped, ok := raw["cap_reached"].(bool); !ok || capped {
+		t.Errorf("a free-plan key's answer carries cap_reached %v, want false", raw["cap_reached"])
 	}
-	// The organization's first lookups each UTC day are answered in full, and
-	// the lookups past them with the basics, which the call raises as
-	// quota_exceeded: which half a run sees depends on how many lookups the
-	// other runs have used that day.
-	if (f.raised != nil) != capped {
-		t.Errorf("cap_reached is %v and the call raised %v; it raises exactly on a capped answer", capped, f.raised)
+	if got := vpndetection.BoolValue(f.result.CapReached); got {
+		t.Errorf("the result reads cap_reached %v, the wire served false", got)
 	}
-	if f.raised != nil && f.raised.Result != f.result {
-		t.Errorf("the raised error carries %+v, want the answer %+v", f.raised.Result, f.result)
+	if _, ok := raw["is_vpn"].(bool); !ok || f.result.IsVpn == nil {
+		t.Errorf("is_vpn is %v on the wire and %v on the result, want a boolean on both", raw["is_vpn"], f.result.IsVpn)
 	}
-	if _, hosting := raw["is_hosting"]; hosting == capped {
-		t.Errorf("is_hosting served: %v, cap_reached: %v; one must be the other's opposite", hosting, capped)
+	paid := []string{"is_bot", "user_agent", "company", "abuse", "vpn"}
+	for name := range members {
+		if name != "vpn" && name != "relay" && name != "tor" {
+			paid = append(paid, "is_"+name, name)
+		}
 	}
-	// is_vpn is in every full answer, and in no capped one.
-	if _, vpn := raw["is_vpn"]; vpn == capped {
-		t.Errorf("is_vpn served: %v, cap_reached: %v; one must be the other's opposite", vpn, capped)
+	for name := range listMembers {
+		paid = append(paid, "is_"+name, name)
 	}
-	if got := vpndetection.BoolValue(f.result.CapReached); got != capped {
-		t.Errorf("the result reads cap_reached %v, the wire served %v", got, capped)
+	for _, member := range paid {
+		if _, served := raw[member]; served {
+			t.Errorf("%s is a paid member and a free-plan key's answer carries it", member)
+		}
+	}
+	if asn, _ := raw["asn"].(map[string]any); asn["type"] != nil {
+		t.Errorf("the AS's type is a paid member and a free-plan key's answer carries %v", asn["type"])
+	}
+	if location, _ := raw["location"].(map[string]any); location["city"] != nil {
+		t.Errorf("the city is a paid member and a free-plan key's answer carries %v", location["city"])
 	}
 }
 
@@ -186,13 +186,11 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 
 	results, _ := rec.jsonBody(t, "/batch")["results"].(map[string]any)
 	answer, _ := results[probe].(map[string]any)
-	capped, ok := answer["cap_reached"].(bool)
-	if !ok {
-		t.Errorf("the answer carries cap_reached %v, want a boolean", answer["cap_reached"])
+	if capped, ok := answer["cap_reached"].(bool); !ok || capped {
+		t.Errorf("the answer carries cap_reached %v, want false", answer["cap_reached"])
 	}
-	// The entry is the answer, or that entry's quota_exceeded when it is capped.
-	if raised := cappedBy(got[probe].Err); (raised != nil) != capped || (raised == nil && got[probe].Err != nil) {
-		t.Errorf("cap_reached is %v and the entry is %+v, want its error exactly when it is true", capped, got[probe])
+	if got[probe].Err != nil || got[probe].Result == nil {
+		t.Errorf("the entry is %+v, want the answer", got[probe])
 	}
 }
 

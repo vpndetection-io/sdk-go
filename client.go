@@ -2,14 +2,14 @@
 // API: anonymity detection covering VPNs, residential proxies, Tor nodes,
 // hosting servers, CDNs and relays.
 //
-// Start with New and Client.Lookup. Lookups need no API key to try: the free
-// plan answers each address's first lookups of the day without one, with ip,
-// is_vpn, the Tor and relay members, is_anycast, hostname, location and asn. A
-// free API key answers your organization's first lookups each day with every
-// field. Once those are used, or a paid key's quota or overage cap is, an
-// answer has only the basics and carries cap_reached true: the call returns it
-// as a *CappedError, a quota_exceeded error whose Result is that answer. The
-// Data plan answers every field on every lookup. A batch needs a paid plan.
+// Start with New, WithAPIKey and Client.Lookup. Create a free key in the
+// console at https://app.vpndetection.io: it answers the core answer on its
+// organization's quota, with ip, is_vpn, the Tor and relay members, is_anycast,
+// hostname, location to the country and asn without its type. Past the quota
+// each lookup returns a quota_exceeded Error until the quota resets. The Data
+// plan answers every field. An answer whose cap_reached is true (none does
+// today) is returned as a *CappedError, a quota_exceeded error whose Result is
+// that answer. A batch needs a paid plan.
 package vpndetection
 
 import (
@@ -71,8 +71,7 @@ type Client struct {
 	retries     int
 }
 
-// New builds a client. With no options it queries the production API without
-// a key.
+// New builds a client for the production API. Pass WithAPIKey to authenticate.
 func New(opts ...Option) (*Client, error) {
 	cfg := config{
 		baseURL:     DefaultBaseURL,
@@ -137,9 +136,10 @@ func New(opts ...Option) (*Client, error) {
 // agent together: apart from the address's plain answer and from another
 // agent's. A bogon's answer carries no UserAgent verdict.
 //
-// An answer with CapReached true, fresh or cached, is returned as a
-// *CappedError carrying it as Result, never retried: the organization's lookups
-// with every field are used, and the answer has the basics. It unwraps to a
+// A key past its organization's quota is refused with a 429 without
+// Retry-After, a KindQuotaExceeded *Error that is never retried. An answer with
+// CapReached true (none is today), fresh or cached, is returned as a
+// *CappedError carrying it as Result, never retried. It unwraps to a
 // KindQuotaExceeded *Error.
 func (c *Client) Lookup(ctx context.Context, ip string, opts ...LookupOption) (*Result, error) {
 	return raiseCapped(c.lookup(ctx, ip, opts))
@@ -211,7 +211,7 @@ func (c *Client) serve(ctx context.Context, key answerKey, retries int) (*Result
 // MyIP classifies the address this client is calling from.
 //
 // The answer is the one Lookup would give for that address, and it costs the
-// same against your allowance. The address is the one our edge observed, so a
+// same against your quota. The address is the one our edge observed, so a
 // call made through a proxy or a VPN reports the exit it left through rather
 // than the machine that made it - usually the point of asking.
 //
@@ -251,10 +251,9 @@ func (c *Client) myIP(ctx context.Context, opts []LookupOption) (*Result, error)
 // value, so one bad entry cannot lose the rest of the answers: the API reports
 // a per-entry failure with the status the single lookup would have answered,
 // and a chunk that fails as a whole marks every address in it. POST /batch
-// needs a paid plan: without a key every address in a request of two or more
-// carries a KindUnauthorized error, and a free-plan key's request of two or
-// more a KindBadRequest (HTTP 402). A request of one address is answered as
-// its lookup would be. The returned error is reserved for the batch as a
+// needs a paid plan: a free-plan key's request of two or more is a
+// KindBadRequest (HTTP 402). A request of one address is answered as its lookup
+// would be. The returned error is reserved for the batch as a
 // whole failing: the context canceled, or a Concurrency below 1 or negative
 // Retries, refused before any request.
 //
@@ -262,8 +261,9 @@ func (c *Client) myIP(ctx context.Context, opts []LookupOption) (*Result, error)
 // UserAgents does not name. Each address's answer is cached and shared on the
 // address and its agent together, as Lookup's is.
 //
-// An entry answered with CapReached true is that address's error, as Lookup
-// raises it: a *CappedError carrying the answer, and the other entries still
+// An entry the API answers with a 429 is its own KindQuotaExceeded *Error, and
+// one whose CapReached is true (none is today) is that address's error, as
+// Lookup raises it: a *CappedError carrying the answer. The other entries still
 // answer.
 func (c *Client) LookupBatch(
 	ctx context.Context, ips []string, opts ...BatchOption,
@@ -554,8 +554,9 @@ type BatchResult struct {
 // Option configures a Client.
 type Option func(*config) error
 
-// WithAPIKey authenticates as the key's organization. Which fields a lookup
-// answers with, and how many requests are allowed, follow the key's plan.
+// WithAPIKey authenticates as the key's organization. Create a free key in the
+// console at https://app.vpndetection.io. Which fields a lookup answers with,
+// and how many lookups the organization's quota covers, follow the key's plan.
 //
 // The key is trimmed, and blanks alone are no key. A control character left in
 // it is refused, by New.
@@ -592,9 +593,9 @@ func WithBaseURL(rawURL string) Option {
 }
 
 // WithCache sizes the per-client answer cache. Defaults are 10000 addresses and
-// a one hour TTL. An answer marked CapReached stays a minute at most, and raises
-// again on every hit. A TTL under 100ns is refused by New: a bare number such as 60 is 60ns,
-// so write it as 60*time.Second.
+// a one hour TTL. An answer whose CapReached is true (none is today) stays a
+// minute at most, and raises again on every hit. A TTL under 100ns is refused by
+// New: a bare number such as 60 is 60ns, so write it as 60*time.Second.
 func WithCache(size int, ttl time.Duration) Option {
 	return func(c *config) error {
 		if size < 1 {
@@ -699,10 +700,10 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan or a free key's full answers for
-// the day, the answer then carries UserAgent: the agent it names, and whether
-// this address bears that out. The free plan's basics never carry one. An empty agent is none; a long one is sent
-// whole, and the API reads its first 1024 characters.
+// this call. With every field, on a paid plan, the answer then carries
+// UserAgent: the agent it names, and whether this address bears that out. A
+// free key's answer never carries one. An empty agent is none; a long one is
+// sent whole, and the API reads its first 1024 characters.
 //
 // On a batch it is every address's agent, except one UserAgents names.
 // MyEntitlement refuses one with a bad_request *Error.
@@ -870,7 +871,7 @@ func untimed(client *http.Client) *http.Client {
 }
 
 // Backs off exponentially, except that a server-supplied Retry-After wins over
-// the schedule. A 429 WITHOUT that header is a spent allowance rather than a
+// the schedule. A 429 WITHOUT that header is a spent quota rather than a
 // throttle and is not retried at all, which Error.Retryable decides.
 func withRetry[T any](ctx context.Context, retries int, attempt func() (T, error)) (T, error) {
 	var zero T

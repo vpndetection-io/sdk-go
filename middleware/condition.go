@@ -101,7 +101,7 @@ func Matches(conditions Conditions, result *vpndetection.Result) bool {
 // is false, not a plan gap.
 //
 // The AS's type is the one member inside an object every plan gets that a plan
-// leaves out (the free plan's AS has none), so it is reported by its path.
+// leaves out (a free key's AS has none), so it is reported by its path.
 //
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API
