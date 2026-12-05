@@ -20,8 +20,9 @@ const (
 	DefaultRetries = 0
 )
 
-// cappedLogEvery is how often a capped lookup is logged: once a minute is a
-// signal, and one line per request would be an outage of its own.
+// cappedLogEvery is how often a quota_exceeded lookup is logged, a capped answer
+// and a spent quota's 429 alike: once a minute is a signal, and one line per
+// request would be an outage of its own.
 const cappedLogEvery = time.Minute
 
 // RequestView is enough of an incoming request for a selector to work with,
@@ -50,10 +51,10 @@ type Lookup struct {
 	// Result is the answer. Nil when the lookup failed, one whose CapReached is
 	// true included.
 	Result *vpndetection.Result
-	// Err is why the lookup failed. Nil when it succeeded. An answer whose
-	// CapReached is true (none is today) is a failed lookup: a quota_exceeded
-	// error, which fails open with nothing attached and is logged at error level
-	// at most once a minute.
+	// Err is why the lookup failed. Nil when it succeeded. A spent quota (a 429
+	// quota_exceeded) and an answer whose CapReached is true (none is today) are
+	// failed lookups: a quota_exceeded error, which fails open with nothing
+	// attached and is logged at error level at most once a minute.
 	Err error
 	// Blocked reports whether the condition matched. Always false when no
 	// condition was configured.
@@ -101,8 +102,8 @@ type Options[Req any] struct {
 	OnMissingField MissingFieldAction
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
-	// Logger receives the warnings, and the error an answer whose CapReached is
-	// true logs.
+	// Logger receives the warnings, and the error a quota_exceeded failure logs
+	// (a spent quota, or an answer whose CapReached is true).
 	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
@@ -286,12 +287,14 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}, nil
 }
 
-// reportCapped logs an answer whose CapReached is true at error level, naming
-// quota_exceeded, at most once a minute: with no answer to check, every request
-// passes unchecked and this is the one signal that says so.
+// reportCapped logs a quota_exceeded failure at error level, naming it, at most
+// once a minute: a spent quota's 429 and an answer whose CapReached is true
+// share the one limiter. With no answer to check, every request passes
+// unchecked and this is the one signal that says so. Any other failure logs
+// nothing here.
 func (c *Core[Req]) reportCapped(ctx context.Context, err error) {
 	var apiErr *vpndetection.Error
-	if !errors.As(err, &apiErr) || apiErr.Result == nil {
+	if !errors.As(err, &apiErr) || apiErr.Kind != vpndetection.KindQuotaExceeded {
 		return
 	}
 	c.cappedMu.Lock()
