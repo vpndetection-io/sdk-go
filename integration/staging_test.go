@@ -40,6 +40,7 @@ var members = map[string]detail{
 	"resproxy":     {required: proxyKeys},
 	"dcproxy":      {required: proxyKeys},
 	"mobproxy":     {required: proxyKeys},
+	"ispproxy":     {required: ispproxyKeys},
 	"carrier":      {required: []string{"name", "mcc", "mnc", "country", "confidence"}},
 	"satellite":    {required: []string{"provider", "provider_name", "asn", "orbit", "segment", "country", "confidence"}},
 	"ssh":          {required: []string{"port", "banner", "host_key_fp", "session_ok", "first_seen", "last_seen"}},
@@ -76,6 +77,8 @@ var sharedObjects = map[string]detail{
 var (
 	classKeys = []string{"provider", "provider_name", "confidence", "last_seen"}
 	proxyKeys = []string{"provider", "provider_name", "first_seen", "last_seen", "hits", "hits_days_pct", "providers_num"}
+	// An ISP proxy has no hit counts: it carries a confidence in their place.
+	ispproxyKeys = []string{"provider", "provider_name", "first_seen", "last_seen", "confidence"}
 )
 
 type detail struct {
