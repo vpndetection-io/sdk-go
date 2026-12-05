@@ -132,6 +132,27 @@ func (e EntitlementPlanTier) Valid() bool {
 	}
 }
 
+// Defines values for IspproxyDetailConfidence.
+const (
+	High   IspproxyDetailConfidence = "high"
+	Low    IspproxyDetailConfidence = "low"
+	Medium IspproxyDetailConfidence = "medium"
+)
+
+// Valid indicates whether the value is a known member of the IspproxyDetailConfidence enum.
+func (e IspproxyDetailConfidence) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Standing.
 const (
 	StandingExpired    Standing = "expired"
@@ -998,6 +1019,54 @@ type Identity struct {
 	User   AccountUser `json:"user"`
 }
 
+// IspproxyDetail The address in ISP Proxy IP: a proxy server in a datacenter, on address space an
+// internet service provider registers or announces, listed at least once in the
+// last 90 days. An address no longer listed keeps its flag and the values of its
+// last day listed, so `last_seen` is what says how recent they are. Every key is
+// present when the object is populated; the object is `{}` when its flag is false.
+type IspproxyDetail struct {
+	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy
+	// service is known to sell or run it, `medium` where it runs as a proxy server
+	// whose seller isn't known, `low` where it shares a leased block with such
+	// addresses.
+	//
+	//
+	// Example: high
+	Confidence *IspproxyDetailConfidence `json:"confidence,omitempty"`
+
+	// FirstSeen The first day the address was listed as an ISP proxy, kept while it stays listed.
+	//
+	// Example: 2026-12-03
+	FirstSeen *openapi_types.Date `json:"first_seen,omitempty"`
+
+	// LastSeen The last day the address was listed as an ISP proxy, earlier than the newest
+	// day once it is no longer listed.
+	//
+	//
+	// Example: 2026-12-03
+	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
+
+	// Provider The proxy network's ID, or an empty string where unattributed.
+	//
+	// Example: brightdata
+	Provider *string `json:"provider,omitempty"`
+
+	// ProviderName The name the provider catalog gives the proxy network; an empty string where
+	// the catalog names none or the address is unattributed.
+	//
+	//
+	// Example: Bright Data
+	ProviderName *string `json:"provider_name,omitempty"`
+}
+
+// IspproxyDetailConfidence How strongly the address is known to be an ISP proxy: `high` where a proxy
+// service is known to sell or run it, `medium` where it runs as a proxy server
+// whose seller isn't known, `low` where it shares a leased block with such
+// addresses.
+//
+// Example: high
+type IspproxyDetailConfidence string
+
 // Location Where the address is: the fields of our IP Country database on every
 // answer, and our IP Geolocation database's finer
 // ones on a paid plan. Each field your plan includes is present whenever
@@ -1201,6 +1270,9 @@ type LookupResponse struct {
 	// IsHosting Whether the address belongs to a hosting or cloud provider. On a paid plan.
 	IsHosting *bool `json:"is_hosting,omitempty"`
 
+	// IsIspproxy Whether the address is one an ISP proxy service sells or runs on: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
+
 	// IsMobproxy Whether the address was seen in a mobile proxy pool. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
@@ -1232,6 +1304,9 @@ type LookupResponse struct {
 
 	// IsWeb Whether a web server answered on the address, on port 80 or 443. On a paid plan.
 	IsWeb *bool `json:"is_web,omitempty"`
+
+	// Ispproxy Detail for `is_ispproxy`. Empty when false. On a paid plan.
+	Ispproxy *IspproxyDetail `json:"ispproxy,omitempty"`
 
 	// Location Where the address is: the fields of our IP Country database on every
 	// answer, and our IP Geolocation database's finer

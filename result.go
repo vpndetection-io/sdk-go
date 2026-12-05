@@ -13,6 +13,7 @@ type (
 	VpnDetail         = api.VpnDetail
 	ClassDetail       = api.ClassDetail
 	ProxyDetail       = api.ProxyDetail
+	IspproxyDetail    = api.IspproxyDetail
 	PubproxyDetail    = api.PubproxyDetail
 	CarrierDetail     = api.CarrierDetail
 	SatelliteDetail   = api.SatelliteDetail

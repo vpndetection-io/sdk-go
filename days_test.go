@@ -10,7 +10,7 @@ import (
 var dayMembers = []string{
 	"bot.first_seen", "bot.last_seen", "ssh.first_seen", "ssh.last_seen", "smtp.first_seen", "smtp.last_seen",
 	"web.first_seen", "web.last_seen", "dns_resolver.first_seen", "dns_resolver.last_seen",
-	"bittorrent.first_seen", "bittorrent.last_seen",
+	"bittorrent.first_seen", "bittorrent.last_seen", "ispproxy.first_seen", "ispproxy.last_seen",
 }
 
 // A whole answer carrying every detail with a day, each day as served unless
@@ -31,6 +31,8 @@ func dayAnswer(t *testing.T, set map[string]string) string {
 			"first_seen": "2026-08-04", "last_seen": "2026-11-15"},
 		"dns_resolver": {"port": 53, "recursion_available": true, "rcode": 0, "answer_correct": true,
 			"first_seen": "2026-08-04", "last_seen": "2026-11-15"},
+		"ispproxy": {"provider": "brightdata", "provider_name": "Bright Data", "first_seen": "2026-08-11",
+			"last_seen": "2026-09-02", "confidence": "high"},
 		"bittorrent": {"verified": true, "id_matches_ip": false, "first_seen": "2026-08-21", "last_seen": "2026-11-15",
 			"last_reachable": "", "days_seen": 37, "num_ports": 4, "peak_num_ports": 2, "indexer": false,
 			"clients": []string{"qB", "TR"}},
@@ -40,7 +42,7 @@ func dayAnswer(t *testing.T, set map[string]string) string {
 		details[detail][name] = value
 	}
 	answer := map[string]any{"ip": "45.83.91.1", "is_vpn": false, "is_bot": true, "is_ssh": true, "is_smtp": true,
-		"is_web": true, "is_dns_resolver": true, "is_bittorrent": true, "web": []any{details["web"]}}
+		"is_web": true, "is_dns_resolver": true, "is_bittorrent": true, "is_ispproxy": true, "web": []any{details["web"]}}
 	for detail, fields := range details {
 		if detail != "web" {
 			answer[detail] = fields
