@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.2.0 - 2026-12-05
+
+### Features
+
+- ISP Proxy IP: is_ispproxy and ispproxy on every answer ([`c8425f4`](https://github.com/vpndetection-io/sdk-go/commit/c8425f420b465c3a0393dbd02e492f84fcc9b59e))
+- Middleware: log a spent quota (429 quota_exceeded) once a minute ([`7eaae24`](https://github.com/vpndetection-io/sdk-go/commit/7eaae247d950d8aabee9f8fe1830e206ec8691d7))
+
 ## 6.1.0 - 2026-11-29
 
 ### Features
