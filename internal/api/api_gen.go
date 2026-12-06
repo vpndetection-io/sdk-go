@@ -1021,9 +1021,9 @@ type Identity struct {
 
 // IspproxyDetail The address in ISP Proxy IP: a proxy server in a datacenter, on address space an
 // internet service provider registers or announces, listed at least once in the
-// last 90 days. An address no longer listed keeps its flag and the values of its
-// last day listed, so `last_seen` is what says how recent they are. Every key is
-// present when the object is populated; the object is `{}` when its flag is false.
+// last 90 days. Its flag turns false 90 days after the last day it was listed. Every
+// key is present when the object is populated; the object is `{}` when its flag is
+// false.
 type IspproxyDetail struct {
 	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy
 	// service is known to sell or run it, `medium` where it runs as a proxy server
@@ -1261,7 +1261,7 @@ type LookupResponse struct {
 	// IsCdn Whether the address belongs to a CDN. On a paid plan.
 	IsCdn *bool `json:"is_cdn,omitempty"`
 
-	// IsDcproxy Whether the address is one a datacenter proxy service sells or runs on, a proxy company's own ranges included. On a paid plan.
+	// IsDcproxy Whether the address is one a datacenter proxy service sells or runs on, a proxy company's own ranges included, seen in the last 90 days. On a paid plan.
 	IsDcproxy *bool `json:"is_dcproxy,omitempty"`
 
 	// IsDNSResolver Whether an open DNS resolver answered on the address. On a paid plan.
@@ -1270,10 +1270,10 @@ type LookupResponse struct {
 	// IsHosting Whether the address belongs to a hosting or cloud provider. On a paid plan.
 	IsHosting *bool `json:"is_hosting,omitempty"`
 
-	// IsIspproxy Whether the address is one an ISP proxy service sells or runs on: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
+	// IsIspproxy Whether the address is one an ISP proxy service sells or runs on: a proxy server in a datacenter, on address space an internet service provider registers or announces, listed in the last 90 days. On a paid plan.
 	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
 
-	// IsMobproxy Whether the address was seen in a mobile proxy pool. On a paid plan.
+	// IsMobproxy Whether the address was seen in a mobile proxy pool in the last 90 days. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
 	// IsPubproxy Whether a public proxy, one anyone can connect through, listens on the address or sends its traffic out from it. On a paid plan.
@@ -1282,7 +1282,7 @@ type LookupResponse struct {
 	// IsRelay Whether the address is privacy relay or enterprise web gateway egress, such as iCloud Private Relay or Zscaler. Every answer.
 	IsRelay *bool `json:"is_relay,omitempty"`
 
-	// IsResproxy Whether the address was seen in a residential proxy pool. On a paid plan.
+	// IsResproxy Whether the address was seen in a residential proxy pool in the last 90 days. On a paid plan.
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
 	// IsSatellite Whether the address is a satellite operator's. On a paid plan.
@@ -1336,9 +1336,9 @@ type LookupResponse struct {
 	// SSH Detail for `is_ssh`. Empty when false. On a paid plan.
 	SSH *SSHDetail `json:"ssh,omitempty"`
 
-	// Tor Detail for `is_tor`. Empty when false. Every answer, with or without a
-	// key. The tor dataset carries no provider, so `provider` and
-	// `provider_name` are always empty strings.
+	// Tor Detail for `is_tor`. Empty when false. Every answer. The tor dataset
+	// carries no provider, so `provider` and `provider_name` are always
+	// empty strings.
 	Tor *ClassDetail `json:"tor,omitempty"`
 
 	// UserAgent When the request sent `user_agent`, with every field: the agent it
@@ -1385,39 +1385,32 @@ type OauthMetadata struct {
 }
 
 // ProxyDetail The shared detail shape for the residential, datacenter and mobile proxy
-// families, measured over a rolling 90 day window. An address that leaves
-// the window keeps its flag and the values of its last day in it, so
-// `last_seen` is what says how recent they are. Every key is present when
-// the object is populated; the object is `{}` when its flag is false.
+// families, measured over a rolling 90-day window. An address leaves the
+// window, and its flag turns false, 90 days after its `last_seen`. Every key
+// is present when the object is populated; the object is `{}` when its flag
+// is false.
 type ProxyDetail struct {
-	// FirstSeen The earliest date within the window this address was seen in the
-	// pool, as of its last day in the window once it has left.
-	//
+	// FirstSeen The earliest date within the window this address was seen in the pool.
 	//
 	// Example: 2026-06-14
 	FirstSeen *openapi_types.Date `json:"first_seen,omitempty"`
 
-	// Hits How many times the address was observed in the pool during the
-	// window, as of its last day in it once it has left.
-	//
+	// Hits How many times the address was observed in the pool during the window.
 	//
 	// Example: 42
 	Hits *int `json:"hits,omitempty"`
 
 	// HitsDaysPct The highest share of the window's days, in percent, on which any
-	// one proxy network saw the address, as of its last day in it once it
-	// has left. An address several networks share reads its busiest
-	// network's share, not the days they saw it on together. A high value
-	// means a stable pool member rather than a one-off sighting.
+	// one proxy network saw the address. An address several networks share
+	// reads its busiest network's share, not the days they saw it on
+	// together. A high value means a stable pool member rather than a
+	// one-off sighting.
 	//
 	//
 	// Example: 63
 	HitsDaysPct *int `json:"hits_days_pct,omitempty"`
 
-	// LastSeen The most recent date this address was seen in the pool. An address
-	// that leaves the window keeps its flag, so this date is what says how
-	// recent the sighting is.
-	//
+	// LastSeen The most recent date this address was seen in the pool, no more than 90 days ago.
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
@@ -1441,12 +1434,11 @@ type ProxyDetail struct {
 }
 
 // PubproxyDetail The address in Public Proxy IP, open proxies anyone can connect
-// through, measured over a rolling 90 day window. An address that leaves
-// the window keeps its flag and the values of its last day in it, so
-// `last_seen` is what says how recent they are. An address is either
-// end of a proxy, or both: where it listens, and where its traffic
-// leaves from. Every key is present when the object is populated; the
-// object is `{}` when `is_pubproxy` is false.
+// through, measured over a rolling 90-day window. An address leaves the
+// window, and its flag turns false, 90 days after its `last_seen`. An
+// address is either end of a proxy, or both: where it listens, and where
+// its traffic leaves from. Every key is present when the object is
+// populated; the object is `{}` when `is_pubproxy` is false.
 type PubproxyDetail struct {
 	// Entry Whether a public proxy listens on this address.
 	//
@@ -1458,17 +1450,14 @@ type PubproxyDetail struct {
 	// Example: false
 	Exit *bool `json:"exit,omitempty"`
 
-	// LastSeen The most recent date a proxy on this address was seen. An address
-	// that leaves the window keeps its flag, so this date is what says how
-	// recent the sighting is.
-	//
+	// LastSeen The most recent date a proxy on this address was seen, no more than 90 days ago.
 	//
 	// Example: 2026-10-17
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
 	// LastUsable The most recent date within the window a request through a proxy on
 	// this address was answered, as YYYY-MM-DD, or an empty string when
-	// none was, as of its last day in the window once it has left.
+	// none was.
 	//
 	//
 	// Example: 2026-10-17
@@ -1827,6 +1816,9 @@ type AccountNotFound = AccountRc
 
 // AccountUnauthorized defines model for AccountUnauthorized.
 type AccountUnauthorized = AccountRc
+
+// KeyCheckUnavailable defines model for KeyCheckUnavailable.
+type KeyCheckUnavailable = Error
 
 // KeyOverHTTP defines model for KeyOverHttp.
 type KeyOverHTTP = Error
@@ -4935,6 +4927,8 @@ type ListDownloadsResponse struct {
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *KeyOverHTTP
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *KeyCheckUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -4952,6 +4946,11 @@ func (r ListDownloadsResponse) GetJSON401() *Unauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ListDownloadsResponse) GetJSON403() *KeyOverHTTP {
 	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDownloadsResponse) GetJSON503() *KeyCheckUnavailable {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4994,6 +4993,8 @@ type ListDatabasesResponse struct {
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *KeyOverHTTP
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *KeyCheckUnavailable
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -5011,6 +5012,11 @@ func (r ListDatabasesResponse) GetJSON401() *Unauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ListDatabasesResponse) GetJSON403() *KeyOverHTTP {
 	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListDatabasesResponse) GetJSON503() *KeyCheckUnavailable {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -6983,6 +6989,13 @@ func ParseListDownloadsResponse(rsp *http.Response) (*ListDownloadsResponse, err
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest KeyCheckUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -7024,6 +7037,13 @@ func ParseListDatabasesResponse(rsp *http.Response) (*ListDatabasesResponse, err
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest KeyCheckUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
