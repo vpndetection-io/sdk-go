@@ -1276,7 +1276,7 @@ type LookupResponse struct {
 	// IsMobproxy Whether the address was seen in a mobile proxy pool in the last 90 days. On a paid plan.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
-	// IsPubproxy Whether a public proxy, one anyone can connect through, listens on the address or sends its traffic out from it. On a paid plan.
+	// IsPubproxy Whether a public proxy, one anyone can connect through, was seen listening on the address or sending its traffic out from it in the last 90 days. On a paid plan.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
 	// IsRelay Whether the address is privacy relay or enterprise web gateway egress, such as iCloud Private Relay or Zscaler. Every answer.
