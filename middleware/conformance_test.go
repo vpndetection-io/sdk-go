@@ -53,6 +53,10 @@ type corpusData struct {
 		Crawlers []string `json:"crawlers"`
 		Others   []string `json:"others"`
 	} `json:"crawlerAgents"`
+	IPv6Spellings []struct {
+		Carries string   `json:"carries"`
+		IPs     []string `json:"ips"`
+	} `json:"ipv6Spellings"`
 	Middleware struct {
 		Conditions []struct {
 			Name      string          `json:"name"`

@@ -130,7 +130,9 @@ func New(opts ...Option) (*Client, error) {
 // so the next call for the address sends its own.
 //
 // An IPv4-mapped address (::ffff:8.8.8.8) is the IPv4 address it carries:
-// judged, sent and cached as that, so the answer names 8.8.8.8.
+// judged, sent and cached as that, so the answer names 8.8.8.8. Any other IPv6
+// address is sent and cached as its RFC 5952 text, so 2A00:1450:0:0:0:0:0:1 and
+// 2a00:1450::1 are one cache entry and one request.
 //
 // With UserAgent, the answer is cached and shared on the address and that
 // agent together: apart from the address's plain answer and from another
@@ -153,7 +155,7 @@ func (c *Client) lookup(ctx context.Context, ip string, opts []LookupOption) (*R
 	if err := call.refused(); err != nil {
 		return nil, err
 	}
-	ip = unmapped(ip)
+	ip = canonical(ip)
 	if IsBogon(ip) {
 		return bogonResult(ip), nil
 	}
@@ -259,7 +261,9 @@ func (c *Client) myIP(ctx context.Context, opts []LookupOption) (*Result, error)
 //
 // UserAgents sends each address's agent, and UserAgent one for every address
 // UserAgents does not name. Each address's answer is cached and shared on the
-// address and its agent together, as Lookup's is.
+// address and its agent together, as Lookup's is. An address is sent and cached
+// as Lookup does, so one IPv6 address passed in several spellings is sent once
+// and answered under each spelling as passed.
 //
 // An entry the API answers with a 429 is its own KindQuotaExceeded *Error, and
 // one whose CapReached is true (none is today) is that address's error, as
@@ -283,13 +287,14 @@ func (c *Client) LookupBatch(
 	}
 	ctx = call.carry(ctx)
 
-	// An IPv4-mapped address is looked up as the IPv4 address it carries, with
-	// the agent named for the address as the caller passed it, once per pair,
-	// and its answer keyed as the caller passed it.
+	// An IPv4-mapped address is looked up as the IPv4 address it carries, and
+	// any other IPv6 address as its RFC 5952 text, with the agent named for
+	// the address as the caller passed it, once per pair, and its answer keyed
+	// as the caller passed it.
 	asked := dedupe(ips)
 	keys := make([]answerKey, len(asked))
 	for i, ip := range asked {
-		keys[i] = answerKey{ip: unmapped(ip), agent: call.agentFor(ip)}
+		keys[i] = answerKey{ip: canonical(ip), agent: call.agentFor(ip)}
 	}
 	parts := rounds(keys)
 	if len(parts) == 0 {

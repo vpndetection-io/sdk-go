@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"crypto/sha256"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -74,6 +75,7 @@ func (l *agentLedger) claim(ip, agent string) agentClaim {
 		return agentClaim{}
 	}
 	digest := sha256.Sum256([]byte(agent))
+	ip = addressText(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	known, ok := l.seen.Get(ip)
@@ -90,4 +92,16 @@ func (l *agentLedger) claim(ip, agent string) agentClaim {
 	// Appended in place: Add again would restart the address's hour.
 	known.digests = append(known.digests, digest)
 	return agentClaim{named: true, sent: agent}
+}
+
+// addressText is the text an address is bounded under, the one the client
+// caches it under: the IPv4 address an IPv4-mapped one carries, any other IPv6
+// address in RFC 5952 text, and any other string as given. Without it, a header
+// naming one address four ways would get four bounds.
+func addressText(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	return addr.Unmap().String()
 }
