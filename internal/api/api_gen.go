@@ -1027,8 +1027,8 @@ type Identity struct {
 type IspproxyDetail struct {
 	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy
 	// service is known to sell or run it, `medium` where it runs as a proxy server
-	// whose seller isn't known, `low` where it shares a leased block with such
-	// addresses.
+	// that no proxy service is confirmed to sell (`provider`, where set, names the
+	// likely one), `low` where it shares a leased block with such addresses.
 	//
 	//
 	// Example: high
@@ -1061,8 +1061,8 @@ type IspproxyDetail struct {
 
 // IspproxyDetailConfidence How strongly the address is known to be an ISP proxy: `high` where a proxy
 // service is known to sell or run it, `medium` where it runs as a proxy server
-// whose seller isn't known, `low` where it shares a leased block with such
-// addresses.
+// that no proxy service is confirmed to sell (`provider`, where set, names the
+// likely one), `low` where it shares a leased block with such addresses.
 //
 // Example: high
 type IspproxyDetailConfidence string
