@@ -113,10 +113,10 @@ type Options[Req any] struct {
 	// its verdict could only be not_bot. One address is looked up with at most
 	// MaxAgentsPerAddress crawler agents an hour: past those its lookup sends
 	// none, and a request passes as a crawler only where the answer's
-	// Bot.Verified is true. Only a paid plan's answer carries a verdict, so on
-	// any other key nothing is let through and OnMissingField says so once. Off
-	// by default, so the cache holds one answer per address rather than one per
-	// agent.
+	// Bot.Verified is true. Only an answer from a plan that includes user_agent
+	// carries a verdict, so on any other key nothing is let through and
+	// OnMissingField says so once. Off by default, so the cache holds one
+	// answer per address rather than one per agent.
 	AllowBots bool
 }
 
@@ -268,8 +268,8 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	if claim.sent != "" && !result.IsBogon && result.UserAgent == nil {
 		if err := c.report("AllowBots sent the request's user agent, and the answer carries no " +
-			"user_agent verdict, so no crawler is let through: only a paid plan's answer " +
-			"carries one"); err != nil {
+			"user_agent verdict, so no crawler is let through: only an answer from a plan " +
+			"that includes it carries one"); err != nil {
 			return nil, err
 		}
 	}

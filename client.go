@@ -6,8 +6,8 @@
 // console at https://app.vpndetection.io: it answers the core answer on its
 // organization's quota, with ip, is_vpn, the Tor and relay members, is_anycast,
 // hostname, location to the country and asn without its type. Past the quota
-// each lookup returns a quota_exceeded Error until the quota resets. The Data
-// plan answers every field. An answer whose cap_reached is true (none does
+// each lookup returns a quota_exceeded Error until the quota resets. A paid
+// plan answers more fields. An answer whose cap_reached is true (none does
 // today) is returned as a *CappedError, a quota_exceeded error whose Result is
 // that answer. A batch needs a paid plan.
 package vpndetection
@@ -705,7 +705,7 @@ func Timeout(d time.Duration) LookupOption {
 }
 
 // UserAgent sends the User-Agent header of the request you are deciding on with
-// this call. With every field, on a paid plan, the answer then carries
+// this call. On a plan that answers it, the answer then carries
 // UserAgent: the agent it names, and whether this address bears that out. A
 // free key's answer never carries one. An empty agent is none; a long one is
 // sent whole, and the API reads its first 1024 characters.

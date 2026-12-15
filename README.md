@@ -21,7 +21,7 @@ import vpndetection "github.com/vpndetection-io/sdk-go/v6"
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and pass it in. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup returns a `quota_exceeded` error until the quota resets ([below](#a-capped-answer)). The Data plan answers every field ([pricing](https://vpndetection.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and pass it in. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup returns a `quota_exceeded` error until the quota resets ([below](#a-capped-answer)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing)).
 
 ```go
 client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
@@ -42,23 +42,23 @@ if asn := result.Asn; asn != nil {
 }
 ```
 
-### On the Data plan
+### On a paid plan
 
-The Data plan answers every field: `is_hosting`, `is_cdn` and the five proxy flags as well (`is_resproxy`, `is_dcproxy`, `is_mobproxy`, `is_ispproxy` and `is_pubproxy`; the ISP proxies, `is_ispproxy` and its `ispproxy` detail, are proxy servers in datacenters on address space an internet service provider registers or announces), and the provider (its ID and its name), confidence and last-seen detail behind each flag; `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, with the detail behind each (`web` is a list, one row per web service seen); `is_bot` (whether a bot such as a crawler uses the address) and `bot` (whose bot it is and whether its operator vouches for the address); the AS's `type`; the `company` using the address and its `abuse` contact; and `location` down to the city, postal code and coordinates. Paid plans differ by quota alone. A lookup returns `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([a capped answer](#a-capped-answer)).
+A paid plan answers more fields, each plan its own set ([pricing](https://vpndetection.io/pricing)): `is_hosting`, `is_cdn` and the five proxy flags as well (`is_resproxy`, `is_dcproxy`, `is_mobproxy`, `is_ispproxy` and `is_pubproxy`; the ISP proxies, `is_ispproxy` and its `ispproxy` detail, are proxy servers in datacenters on address space an internet service provider registers or announces), and the provider (its ID and its name), confidence and last-seen detail behind each flag; `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, with the detail behind each (`web` is a list, one row per web service seen); `is_bot` (whether a bot such as a crawler uses the address) and `bot` (whose bot it is and whether its operator vouches for the address); the AS's `type`; the `company` using the address and its `abuse` contact; and `location` down to the city, postal code and coordinates. A lookup returns `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([a capped answer](#a-capped-answer)). A field your plan does not answer is absent from the answer.
 
 ```go
 result, err := client.Lookup(ctx, "45.83.91.1")
 fmt.Println(vpndetection.BoolValue(result.IsVpn))      // true
-fmt.Println(vpndetection.BoolValue(result.IsHosting))  // true, on the Data plan
+fmt.Println(vpndetection.BoolValue(result.IsHosting))  // true, on a plan that answers it
 
 if vpn := result.Vpn; vpn != nil && vpn.Provider != nil {
-    fmt.Println(*vpn.Provider)          // nordvpn, on the Data plan
+    fmt.Println(*vpn.Provider)          // nordvpn, on a plan that answers it
 }
 if company := result.Company; company != nil {
-    fmt.Println(company.Name)           // who uses the address, on the Data plan
+    fmt.Println(company.Name)           // who uses the address, on a plan that answers it
 }
 if bot := result.Bot; bot != nil && bot.ProviderName != nil {
-    fmt.Println(*bot.ProviderName)      // Google, for a crawler's address, on the Data plan
+    fmt.Println(*bot.ProviderName)      // Google, for a crawler's address, on a plan that answers it
 }
 ```
 
@@ -116,7 +116,7 @@ Every request names the SDK in its `User-Agent`, `vpndetection-go/<version>`, ob
 
 ### A visitor's user agent
 
-Pass the `User-Agent` of the request you are deciding on, and on the Data plan the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Pass the `User-Agent` of the request you are deciding on, and on a plan that answers it, the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
 
 ```go
 result, err := client.Lookup(ctx, ip, vpndetection.UserAgent(r.UserAgent()))
