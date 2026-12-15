@@ -18,8 +18,8 @@ import (
 
 // Ascending, one rung per plan tier. widens is what the rung promises against
 // whichever observable rung sits below it: the first paid tier serves strictly
-// more than the free key; every paid plan answers the same fields, so a higher
-// paid tier only keeps what the one under it serves. The free rung's key is on
+// more than the free key; each paid plan answers its tier's fields, but a higher
+// paid tier need only keep what the one under it serves. The free rung's key is on
 // the free plan: its answer is the core answer on its organization's quota, so
 // it serves at least what the rung below it does and promises no more.
 //
