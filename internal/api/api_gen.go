@@ -463,7 +463,7 @@ type BatchLookupRequest struct {
 	Ips []string `json:"ips"`
 
 	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in
-	// `ips`. With every field, that address's answer then carries
+	// `ips`. From the scale tier, that address's answer then carries
 	// `user_agent`, as a single lookup's does. Never kept.
 	//
 	//
@@ -947,11 +947,11 @@ type EntitlementError struct {
 type EntitlementPlan struct {
 	// Key The plan the organization is on, as an identifier that is never
 	// renamed or reused: `free` for the free plan, or a paid plan's key.
-	// Compare against it and show `name`. The Data plan is a key
-	// per quota (`data_1`, `data_2` and on), each named Data.
+	// Compare against it and show `name`. A paid plan is a key per
+	// quota, every quota's key carrying its plan's `name`.
 	//
 	//
-	// Example: data_4
+	// Example: starter_4
 	Key string `json:"key"`
 
 	// Name The plan's name, as the site and console show it: `Free` for
@@ -959,7 +959,7 @@ type EntitlementPlan struct {
 	// plan's name can change, and its key never does.
 	//
 	//
-	// Example: Data
+	// Example: Starter
 	Name string `json:"name"`
 
 	// Tier The field tier, which decides how much of a lookup answer comes
@@ -1341,8 +1341,8 @@ type LookupResponse struct {
 	// empty strings.
 	Tor *ClassDetail `json:"tor,omitempty"`
 
-	// UserAgent When the request sent `user_agent`, with every field: the agent it
-	// names and whether this address bears it out. Absent otherwise.
+	// UserAgent When the request sent `user_agent`, from the scale tier: the agent
+	// it names and whether this address bears it out. Absent otherwise.
 	UserAgent *UserAgentVerdict `json:"user_agent,omitempty"`
 
 	// Vpn Detail for `is_vpn`. Empty when `is_vpn` is false. On a paid plan.
@@ -1867,10 +1867,10 @@ type DatabaseMetadataParams struct {
 
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With
-	// every field, on a paid plan, the answer then carries
-	// `user_agent`: the agent it names, and whether this address bears
-	// that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From
+	// the scale tier, the answer then carries `user_agent`: the agent it
+	// names, and whether this address bears that out. Never kept, and
+	// nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -1903,10 +1903,10 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. With
-	// every field, on a paid plan, the answer then carries
-	// `user_agent`: the agent it names, and whether this address bears
-	// that out. Never kept, and nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header of the request you are deciding on. From
+	// the scale tier, the answer then carries `user_agent`: the agent it
+	// names, and whether this address bears that out. Never kept, and
+	// nothing sent with a lookup feeds our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2442,8 +2442,8 @@ type ClientInterface interface {
 	// Answers what is known about a single IPv4 or IPv6 address. Which fields
 	// come back is decided by the presented key: on the free plan `ip`,
 	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-	// `location` and `asn`, on a paid plan every field, each until its
-	// organization's quota is used.
+	// `location` and `asn`, on a paid plan its field tier's fields, each
+	// until its organization's quota is used.
 	//
 	// Corresponds with GET /{ip} (the `LookupIP` operationId).
 	LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3169,8 +3169,8 @@ func (c *Client) OauthTokenWithFormdataBody(ctx context.Context, body OauthToken
 // Answers what is known about a single IPv4 or IPv6 address. Which fields
 // come back is decided by the presented key: on the free plan `ip`,
 // `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-// `location` and `asn`, on a paid plan every field, each until its
-// organization's quota is used.
+// `location` and `asn`, on a paid plan its field tier's fields, each
+// until its organization's quota is used.
 //
 // Corresponds with GET /{ip} (the `LookupIP` operationId).
 func (c *Client) LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4697,8 +4697,8 @@ type ClientWithResponsesInterface interface {
 	// Answers what is known about a single IPv4 or IPv6 address. Which fields
 	// come back is decided by the presented key: on the free plan `ip`,
 	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-	// `location` and `asn`, on a paid plan every field, each until its
-	// organization's quota is used.
+	// `location` and `asn`, on a paid plan its field tier's fields, each
+	// until its organization's quota is used.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -6769,8 +6769,8 @@ func (c *ClientWithResponses) OauthTokenWithFormdataBodyWithResponse(ctx context
 // Answers what is known about a single IPv4 or IPv6 address. Which fields
 // come back is decided by the presented key: on the free plan `ip`,
 // `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-// `location` and `asn`, on a paid plan every field, each until its
-// organization's quota is used.
+// `location` and `asn`, on a paid plan its field tier's fields, each
+// until its organization's quota is used.
 //
 // Returns a wrapper object for the known response body format(s).
 //
