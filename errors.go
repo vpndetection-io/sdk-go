@@ -142,7 +142,7 @@ func cappedAnswer(result *Result) *CappedError {
 		Result: result,
 		err: &Error{
 			Kind:       KindQuotaExceeded,
-			Message:    "the organization's lookups with every field are used; this answer has the basics",
+			Message:    "the organization's quota is used up; this answer has the basics",
 			StatusCode: http.StatusOK,
 			Result:     result,
 		},

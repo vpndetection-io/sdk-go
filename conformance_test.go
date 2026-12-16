@@ -188,7 +188,7 @@ func assertRaised(t *testing.T, result *Result, err error, want corpusRaises) *R
 	return apiErr.Result
 }
 
-const cappedMessage = "the organization's lookups with every field are used; this answer has the basics"
+const cappedMessage = "the organization's quota is used up; this answer has the basics"
 
 func TestA429IsClassifiedByRetryAfterNotByItsStatus(t *testing.T) {
 	for _, c := range corpus(t).Errors {
