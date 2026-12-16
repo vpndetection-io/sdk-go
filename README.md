@@ -75,8 +75,8 @@ Same answer `Lookup` would give for that address, and the same cost against your
 
 ```go
 acct, err := client.MyEntitlement(ctx)
-fmt.Println(acct.Plan.Name)        // Data, what to show
-fmt.Println(acct.Plan.Key)         // data_4, what to compare against
+fmt.Println(acct.Plan.Name)        // the plan's name, what to show
+fmt.Println(acct.Plan.Key)         // the plan's key, what to compare against
 fmt.Println(acct.Usage.Requests)   // 580
 fmt.Println(acct.Usage.WindowEnd)  // when the quota resets
 ```
