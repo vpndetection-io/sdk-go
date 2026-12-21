@@ -155,8 +155,8 @@ func collectMissing(condition BlockCondition, value reflect.Value, prefix string
 // traffic. Nobody writes that on purpose, and failing when the middleware is
 // built beats discovering it in production. A Bound with no limit is the same
 // mistake in a member, and a term of a type matchesValue cannot compare (a
-// pointer, a plain map, a struct) is the opposite one: it blocks nobody and
-// says nothing.
+// pointer, a plain map, a struct) or a plain NaN number is the opposite one: it
+// blocks nobody and says nothing.
 func Validate(conditions Conditions) error {
 	if len(conditions) == 0 {
 		return nil
@@ -184,8 +184,9 @@ func checkMembers(condition BlockCondition, prefix string) error {
 	return nil
 }
 
-// checkTerm refuses what matchesValue cannot compare. A nil or false member is
-// ignored, but inside a list it is a term that never matches.
+// checkTerm refuses what matchesValue cannot compare, and a NaN, which no
+// answer equals. A nil or false member is ignored, but inside a list it is a
+// term that never matches.
 func checkTerm(want any, path string, inList bool) error {
 	switch w := want.(type) {
 	case nil:
@@ -210,7 +211,11 @@ func checkTerm(want any, path string, inList bool) error {
 			return nil
 		}
 		value := reflect.ValueOf(want)
-		_, isNumber := asFloat(value)
+		number, isNumber := asFloat(value)
+		if isNumber && math.IsNaN(number) {
+			return fmt.Errorf("vpndetection: block condition term %s is NaN, which no answer equals; "+
+				"give it a number", path)
+		}
 		if isNumber || value.Kind() == reflect.String || value.Kind() == reflect.Bool {
 			return nil
 		}
