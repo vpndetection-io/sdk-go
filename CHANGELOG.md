@@ -2,6 +2,32 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.2.1 - 2026-12-21
+
+### Fixes
+
+- Crawler terms: six more bots ([`8122e23`](https://github.com/vpndetection-io/sdk-go/commit/8122e230bcec1154970e6d4a546a7e76d0c59ade))
+- Middleware: a NaN term is refused when built ([`0424433`](https://github.com/vpndetection-io/sdk-go/commit/04244337b7cfa1d49e2e2d019f65e8736fa87caf))
+- Crawler terms: six more bots ([`9a0388a`](https://github.com/vpndetection-io/sdk-go/commit/9a0388a61e3109a86250d8272a7d80c4e7325b35))
+- Crawler terms: seven more bots ([`97d50aa`](https://github.com/vpndetection-io/sdk-go/commit/97d50aaff91bff17872d098ae01b02cceae62eb4))
+- Crawler terms: Adyen and AlertSite ([`05563e4`](https://github.com/vpndetection-io/sdk-go/commit/05563e4b05152cd736b72a8f593c0a75ca3a5ec1))
+- Crawler terms: four more bots ([`1100cb0`](https://github.com/vpndetection-io/sdk-go/commit/1100cb0deeab64d28ab2a14be9090ce35156357e))
+- Capped answer: say the organization's quota is used up ([`c8f7d5e`](https://github.com/vpndetection-io/sdk-go/commit/c8f7d5e5104a926052eb4ef5dd763d21bbe4ba2d))
+- Crawler terms: nine more bots ([`4ca70e8`](https://github.com/vpndetection-io/sdk-go/commit/4ca70e8d3b319b2dc04e2941615d4805f71027c2))
+- Spec 2026.12.14.3: a paid plan answers its own fields ([`5fcb8f5`](https://github.com/vpndetection-io/sdk-go/commit/5fcb8f5a47ae16faeff77b088adc639bebab7840))
+- Crawler terms: daum/ and www.deadlinkchecker.com ([`be6c61a`](https://github.com/vpndetection-io/sdk-go/commit/be6c61a86a49833f325c4cbf1e7dfb79eab7d84a))
+- Spec 2026.12.14: an ISP proxy's medium confidence names no confirmed seller ([`e0fa822`](https://github.com/vpndetection-io/sdk-go/commit/e0fa8225f339c4cc93781ce0791dcd47b3d1d7ee))
+- Middleware: AllowBots sends the agents of 5 more crawlers ([`581954b`](https://github.com/vpndetection-io/sdk-go/commit/581954b7068d1359f4137c909e96edef99dc7f25))
+- Middleware: AllowBots sends the agents of 4 more crawlers ([`764e43a`](https://github.com/vpndetection-io/sdk-go/commit/764e43a16f10e36ce319dd8933ae9394283f660c))
+- Middleware: AllowBots sends the agents of 7 more crawlers ([`579299e`](https://github.com/vpndetection-io/sdk-go/commit/579299e3bc596c81d5bd5b6e03871861938cfd3b))
+- Cache: one entry for every spelling of an IPv6 address ([`b125d5f`](https://github.com/vpndetection-io/sdk-go/commit/b125d5f5f05499dd08d74bf8a95f6903b58d6a5d))
+- Middleware: AllowBots sends the agents of 9 more crawlers ([`f673d35`](https://github.com/vpndetection-io/sdk-go/commit/f673d359fdb3826ff58e610cde6ab5bfd9a06a26))
+- Middleware: allow_bots sends the agents of 5 more crawlers ([`68e955e`](https://github.com/vpndetection-io/sdk-go/commit/68e955eaec3bb025595ad5b0019d87a432ef2f8d))
+- Middleware: AllowBots sends the agents of 5 more crawlers ([`7304bd6`](https://github.com/vpndetection-io/sdk-go/commit/7304bd673aa71405634fcf7af2f450ac8d0d8dfb))
+- Spec 2026.12.06: a public proxy flag turns false 90 days after the last sighting ([`9c69950`](https://github.com/vpndetection-io/sdk-go/commit/9c699508bdd13cbdf9469868b78653e74b8325c8))
+- Middleware: AllowBots sends the agents of 36 more crawlers ([`f6a8c83`](https://github.com/vpndetection-io/sdk-go/commit/f6a8c8317da0aa90de3f0d421adef8c4344934ea))
+- Spec 2026.12.05.2: a proxy flag turns false 90 days after the last sighting ([`cf7b3dc`](https://github.com/vpndetection-io/sdk-go/commit/cf7b3dcbb59bdd49f19c051e6c1fb624792f1130))
+
 ## 6.2.0 - 2026-12-05
 
 ### Features
