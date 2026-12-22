@@ -4,6 +4,7 @@
 package middleware_test
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 	"github.com/vpndetection-io/sdk-go/v6/middleware"
@@ -67,6 +69,80 @@ func TestNewSendsToTheBaseURL(t *testing.T) {
 	}
 	if lookup.Err != nil {
 		t.Fatalf("lookup failed: %v", lookup.Err)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Errorf("the origin got %d requests, want 1", got)
+	}
+}
+
+// The middleware tries once, where the client alone would try three times, and
+// as often as Retries says where the caller set one.
+func TestAFailedLookupIsSentAsOftenAsRetriesSays(t *testing.T) {
+	// Neither the middleware's default of 0 nor the client's of 2.
+	one := 1
+	for name, c := range map[string]struct {
+		retries *int
+		sent    int32
+	}{
+		"by default":     {nil, 1},
+		"with Retries 1": {&one, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var requests atomic.Int32
+			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}))
+			t.Cleanup(origin.Close)
+			core, err := middleware.New(middleware.Options[string]{
+				BaseURL: origin.URL,
+				Retries: c.retries,
+			}, selectorOf(publicIP))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			lookup, err := core.Evaluate(t.Context(), "request")
+			if err != nil || lookup.Err == nil || lookup.Blocked {
+				t.Fatalf("Evaluate = %+v, %v, want a failed lookup that passes", lookup, err)
+			}
+			if got := requests.Load(); got != c.sent {
+				t.Errorf("the origin got %d requests, want %d", got, c.sent)
+			}
+		})
+	}
+}
+
+// A hung lookup lets the visitor through after the middleware's 2.5s, not the
+// client's 30s.
+func TestByDefaultAHungLookupLetsTheRequestThrough(t *testing.T) {
+	var requests atomic.Int32
+	release := make(chan struct{})
+	origin := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(origin.Close)
+	// Runs before Close, which waits for the handler: the request outlives the
+	// caller that gave up on it.
+	t.Cleanup(func() { close(release) })
+	core, err := middleware.New(middleware.Options[string]{BaseURL: origin.URL}, selectorOf(publicIP))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	started := time.Now()
+	lookup, err := core.Evaluate(ctx, "request")
+	held := time.Since(started)
+	if err != nil || lookup.Err == nil || lookup.Blocked {
+		t.Fatalf("Evaluate = %+v, %v, want a failed lookup that passes", lookup, err)
+	}
+	if held > 5*time.Second {
+		t.Errorf("held the request %v, want the default of 2.5s", held)
 	}
 	if got := requests.Load(); got != 1 {
 		t.Errorf("the origin got %d requests, want 1", got)
