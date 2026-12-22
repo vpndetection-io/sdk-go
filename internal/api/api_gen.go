@@ -1025,10 +1025,9 @@ type Identity struct {
 // key is present when the object is populated; the object is `{}` when its flag is
 // false.
 type IspproxyDetail struct {
-	// Confidence How strongly the address is known to be an ISP proxy: `high` where a proxy
-	// service is known to sell or run it, `medium` where it runs as a proxy server
-	// that no proxy service is confirmed to sell (`provider`, where set, names the
-	// likely one), `low` where it shares a leased block with such addresses.
+	// Confidence How sure we are that the address is an ISP proxy: `high` where we're sure,
+	// `medium` where it likely is, and `low` where it may be, on evidence too weak to
+	// block it on alone.
 	//
 	//
 	// Example: high
@@ -1046,7 +1045,7 @@ type IspproxyDetail struct {
 	// Example: 2026-12-03
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// Provider The proxy network's ID, or an empty string where unattributed.
+	// Provider The proxy network's ID, or an empty string where unattributed, and the likely one below `high` confidence.
 	//
 	// Example: brightdata
 	Provider *string `json:"provider,omitempty"`
@@ -1059,10 +1058,9 @@ type IspproxyDetail struct {
 	ProviderName *string `json:"provider_name,omitempty"`
 }
 
-// IspproxyDetailConfidence How strongly the address is known to be an ISP proxy: `high` where a proxy
-// service is known to sell or run it, `medium` where it runs as a proxy server
-// that no proxy service is confirmed to sell (`provider`, where set, names the
-// likely one), `low` where it shares a leased block with such addresses.
+// IspproxyDetailConfidence How sure we are that the address is an ISP proxy: `high` where we're sure,
+// `medium` where it likely is, and `low` where it may be, on evidence too weak to
+// block it on alone.
 //
 // Example: high
 type IspproxyDetailConfidence string
