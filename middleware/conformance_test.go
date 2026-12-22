@@ -74,8 +74,13 @@ type corpusData struct {
 			Why       string          `json:"why"`
 			Condition json.RawMessage `json:"condition"`
 		} `json:"invalidConditions"`
-		Capped     quotaCase `json:"capped"`
-		QuotaSpent quotaCase `json:"quotaSpent"`
+		Capped       quotaCase `json:"capped"`
+		QuotaSpent   quotaCase `json:"quotaSpent"`
+		BogonWarning struct {
+			Why      string   `json:"why"`
+			IPs      []string `json:"ips"`
+			Warnings int      `json:"warnings"`
+		} `json:"bogonWarning"`
 	} `json:"middleware"`
 }
 
@@ -298,6 +303,54 @@ func TestAnUncappedLookupLogsNothing(t *testing.T) {
 				t.Errorf("logged %q, want nothing", logged.String())
 			}
 		})
+	}
+}
+
+// A visitor can write a different private address into a header on every
+// request, so the warning about one is once per middleware, naming the first,
+// and leaves a warning of another kind to come out.
+func TestCorpusTheBogonWarningIsOnceWhateverTheAddress(t *testing.T) {
+	c := corpus(t).Middleware.BogonWarning
+	if len(c.IPs) < 2 || c.Warnings != 1 {
+		t.Fatalf("the corpus carries %+v, want several addresses and one warning", c)
+	}
+	var logged syncBuilder
+	var requests atomic.Int32
+	selectors := middleware.BindSelectors(func(header http.Header) middleware.RequestView {
+		return middleware.RequestView{Header: header.Get, FrameworkIP: func() string { return "" }}
+	})
+	core, err := middleware.New(middleware.Options[http.Header]{
+		BaseURL:        serves(t, keylessBody(``), &requests).URL,
+		BlockCondition: middleware.Conditions{{"is_bot": true}},
+		Logger:         slog.New(slog.NewTextHandler(&logged, nil)),
+	}, selectors.Header("X-Client-IP"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	evaluate := func(ip string) {
+		t.Helper()
+		header := http.Header{}
+		header.Set("X-Client-IP", ip)
+		lookup, err := core.Evaluate(t.Context(), header)
+		if err != nil || lookup.Err != nil || lookup.IP != ip {
+			t.Fatalf("%s: Evaluate = %+v, %v", ip, lookup, err)
+		}
+	}
+	for _, ip := range c.IPs {
+		evaluate(ip)
+	}
+	if got := strings.Count(logged.String(), "\n"); got != c.Warnings {
+		t.Errorf("warned %d times for %d addresses, want %d (%s): %s", got, len(c.IPs), c.Warnings, c.Why, logged.String())
+	}
+	if first := logged.String(); !strings.Contains(first, "not a public address") || !strings.Contains(first, c.IPs[0]) {
+		t.Errorf("warned %q, want the first address named as not a public address", first)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("the origin got %d requests, want none for a bogon", got)
+	}
+	evaluate(publicIP)
+	if got := logged.String(); strings.Count(got, "\n") != c.Warnings+1 || !strings.Contains(got, "is_bot") {
+		t.Errorf("warned %q, want the plan gap naming is_bot after the bogon warning", got)
 	}
 }
 

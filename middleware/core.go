@@ -137,6 +137,10 @@ type Core[Req any] struct {
 
 	cappedMu sync.Mutex
 	cappedAt time.Time
+
+	// The bogon warning is once per middleware rather than once per message:
+	// the message names the address, which a visitor can write.
+	bogonWarned sync.Once
 }
 
 // New builds a Core, or refuses a condition that could never be what anyone
@@ -241,9 +245,11 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	if vpndetection.IsBogon(ip) {
 		// Expected in local development. Anywhere else it means a proxy sits
 		// in front and its own address is what reached us.
-		c.warn(fmt.Sprintf("resolved the client address as %s, which is not a public address. "+
-			"If this application runs behind a proxy or load balancer, configure its "+
-			"trusted-proxy setting or pass an IPSelector that reads your edge's header.", ip))
+		c.bogonWarned.Do(func() {
+			c.logger.Warn(fmt.Sprintf("resolved the client address as %s, which is not a public address. "+
+				"If this application runs behind a proxy or load balancer, configure its "+
+				"trusted-proxy setting or pass an IPSelector that reads your edge's header.", ip))
+		})
 	}
 
 	lookupCtx, cancel := context.WithTimeout(ctx, c.timeout)
