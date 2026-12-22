@@ -132,7 +132,8 @@ func New(opts ...Option) (*Client, error) {
 // An IPv4-mapped address (::ffff:8.8.8.8) is the IPv4 address it carries:
 // judged, sent and cached as that, so the answer names 8.8.8.8. Any other IPv6
 // address is sent and cached as its RFC 5952 text, so 2A00:1450:0:0:0:0:0:1 and
-// 2a00:1450::1 are one cache entry and one request.
+// 2a00:1450::1 are one cache entry and one request. A zoned bogon
+// (fe80::1%eth0) is answered under the text as passed.
 //
 // With UserAgent, the answer is cached and shared on the address and that
 // agent together: apart from the address's plain answer and from another
