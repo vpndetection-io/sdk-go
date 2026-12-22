@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.2.2 - 2026-12-22
+
+### Fixes
+
+- Spec 2026.12.22: the ISP proxy confidence levels reworded ([`a64f069`](https://github.com/vpndetection-io/sdk-go/commit/a64f06969a51b9aa13bfcd6ecb321666c6355c6b))
+- Middleware: warn of a non-public client address once ([`a95b86b`](https://github.com/vpndetection-io/sdk-go/commit/a95b86b9d38e9280cf98aecd80b3830c98811408))
+- Judge a zoned IPv6 address without its zone ([`09c2b61`](https://github.com/vpndetection-io/sdk-go/commit/09c2b61fecfc02a0c97ac46075cc8fc4a2f46d15))
+
 ## 6.2.1 - 2026-12-21
 
 ### Fixes
