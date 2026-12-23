@@ -3,9 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/vpndetection-io/sdk-go/v6.svg)](https://pkg.go.dev/github.com/vpndetection-io/sdk-go/v6)
 [![license](https://img.shields.io/github/license/vpndetection-io/sdk-go)](LICENSE)
 
-The official Go client library for the [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) API.
-
-It tells you whether an IP address is a VPN, residential proxy, Tor node, relay or hosting server.
+A Go client that says whether an IP address is a VPN, a proxy, Tor, a relay or a server, safe for many goroutines and bound by your context. It's the official library for the [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) API.
 
 ## Getting Started
 
@@ -13,312 +11,254 @@ It tells you whether an IP address is a VPN, residential proxy, Tor node, relay 
 go get github.com/vpndetection-io/sdk-go/v6
 ```
 
-Requires Go 1.26 or newer. The module path ends in `sdk-go`, but the package it declares is `vpndetection`:
+You need Go 1.26 or newer, and an API key in `VPNDETECTION_API_KEY`. A [free one](https://app.vpndetection.io/auth/signup?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) will do, no card needed.
+
+Suppose anyone can ask your API gateway for a key. This function looks at where the request comes from before one is handed out:
 
 ```go
-import vpndetection "github.com/vpndetection-io/sdk-go/v6"
-```
+package main
 
-## Usage
+import (
+    "context"
+    "fmt"
+    "log"
+    "log/slog"
+    "os"
+    "time"
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) and pass it in. A free key returns the core fields on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup returns a `quota_exceeded` error until the quota resets ([below](#a-capped-answer)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go)).
+    vpndetection "github.com/vpndetection-io/sdk-go/v6"
+)
 
-```go
-client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
-if err != nil {
-    log.Fatal(err)
-}
+// decide says what to do with a caller who asks the gateway for a key.
+func decide(ctx context.Context, client *vpndetection.Client, ip string) string {
+    ctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+    defer cancel()
 
-result, err := client.Lookup(ctx, "45.83.91.1")
-if err != nil {
-    log.Fatal(err)
-}
-fmt.Println(vpndetection.BoolValue(result.IsVpn)) // true
-if loc := result.Location; loc != nil {
-    fmt.Println(loc.Country)            // the ISO 3166 country code
-}
-if asn := result.Asn; asn != nil {
-    fmt.Println(asn.Name)               // who runs the announcing network
-}
-```
-
-### On a paid plan
-
-A paid plan answers more fields, each plan its own set ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go)): `is_hosting`, `is_cdn` and the five proxy flags as well (`is_resproxy`, `is_dcproxy`, `is_mobproxy`, `is_ispproxy` and `is_pubproxy`; the ISP proxies, `is_ispproxy` and its `ispproxy` detail, are proxy servers in datacenters on address space an internet service provider registers or announces), and the provider (its ID and its name), confidence and last-seen detail behind each flag; `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, with the detail behind each (`web` is a list, one row per web service seen); `is_bot` (whether a bot such as a crawler uses the address) and `bot` (whose bot it is and whether its operator vouches for the address); the AS's `type`; the `company` using the address and its `abuse` contact; and `location` down to the city, postal code and coordinates. A lookup returns `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([a capped answer](#a-capped-answer)). A field your plan does not answer is absent from the answer.
-
-```go
-result, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(vpndetection.BoolValue(result.IsVpn))      // true
-fmt.Println(vpndetection.BoolValue(result.IsHosting))  // true, on a plan that answers it
-
-if vpn := result.Vpn; vpn != nil && vpn.Provider != nil {
-    fmt.Println(*vpn.Provider)          // nordvpn, on a plan that answers it
-}
-if company := result.Company; company != nil {
-    fmt.Println(company.Name)           // who uses the address, on a plan that answers it
-}
-if bot := result.Bot; bot != nil && bot.ProviderName != nil {
-    fmt.Println(*bot.ProviderName)      // Google, for a crawler's address, on a plan that answers it
-}
-```
-
-### Your own address
-
-```go
-result, err := client.MyIP(ctx)
-fmt.Println(result.IP)   // the address we saw this call come from
-```
-
-Same answer `Lookup` would give for that address, and the same cost against your organization's quota. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
-
-### Your plan and usage
-
-```go
-acct, err := client.MyEntitlement(ctx)
-fmt.Println(acct.Plan.Name)        // the plan's name, what to show
-fmt.Println(acct.Plan.Key)         // the plan's key, what to compare against
-fmt.Println(acct.Usage.Requests)   // 580
-fmt.Println(acct.Usage.WindowEnd)  // when the quota resets
-```
-
-Usage counts against your organization's quota, from `WindowStart` to `WindowEnd`: the same number a lookup is gated on. `HardLimit` is where answers stop (on the free plan, the quota); nil means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
-
-Show `Plan.Name` and compare against `Plan.Key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `Tier`, a database's `Standing` or `LicenseType`, a format or a download's `Outcome` comes back as the string it served, so check for the values you know rather than assuming the list is complete.
-
-### Batch lookup
-
-Look up many addresses at once. Bogons and cached answers are handled locally, and everything else goes to the batch endpoint in chunks of up to 1000 addresses, in parallel. The batch endpoint needs a paid plan:
-
-```go
-results, err := client.LookupBatch(ctx, []string{"45.83.91.1", "8.8.8.8", "1.1.1.1"})
-
-for ip, result := range results {
-    if result.Err != nil {
-        fmt.Printf("%s: %v\n", ip, result.Err)
-        continue
+    result, err := client.Lookup(ctx, ip)
+    if err != nil {
+        slog.WarnContext(ctx, "key issued unchecked", "ip", ip, "err", err)
+        return "record"
     }
-    fmt.Printf("%s: %v\n", ip, vpndetection.BoolValue(result.Result.IsVpn))
+    switch {
+    case vpndetection.BoolValue(result.IsRelay): // an iPhone, or an office
+        return "allow"
+    case vpndetection.BoolValue(result.IsTor):
+        return "refuse"
+    case vpndetection.BoolValue(result.IsVpn):
+        return "limit"
+    }
+    return "allow"
+}
+
+func main() {
+    client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(decide(context.Background(), client, "146.70.107.98"))
 }
 ```
 
-Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address the API answers with a `429` carries its own `quota_exceeded`, and the rest of the batch is answered; a `429` for a whole request marks every address in it the same way. An answer whose `CapReached` is true (none is today) is that address's `*vpndetection.CappedError`, with the answer as its `Result`.
+That address is a Windscribe server in Frankfurt, so the program prints `limit`, and the caller gets a key that can make fewer calls. Relays come first because the people on them hide nothing on purpose: their iPhone uses iCloud Private Relay, or their office sends all its traffic through a company gateway. If no answer comes within 800 milliseconds the caller gets a key anyway, and your log has the address to check later.
 
-Pass as many addresses as you like; splitting them into chunks is the library's job. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
+The import is named because its path ends in `sdk-go/v6` while the package is called `vpndetection`. If the address comes from `r.RemoteAddr`, take the port off with `net.SplitHostPort` first, because `146.70.107.98:51234` is refused as `not a valid IP address`. In a web server, the middleware for [net/http](https://docs.vpndetection.io/integrations/net-http?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) or [Gin](https://docs.vpndetection.io/integrations/gin?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) does this for you.
+
+## Nil means nobody checked
+
+Nearly every field is a pointer, because your plan decides which of them an answer has. `BoolValue` reads `nil` as `false`, which is fine in `decide`, since every key is told about relays, Tor and VPNs. Hosting is another matter. A free key's answer has no `IsHosting`, so a rule that limits callers on servers compiles, passes its review and never limits anyone. When a rule needs such a field, have the program ask for it once as it starts:
 
 ```go
-results, err := client.LookupBatch(ctx, manyIPs,
-    vpndetection.Concurrency(4), vpndetection.Retries(4), vpndetection.Timeout(10*time.Second))
+probe, err := client.Lookup(ctx, "8.8.8.8")
+if err == nil && probe.IsHosting == nil {
+    log.Fatal("this key's plan doesn't answer is_hosting, so the hosting rule can't work")
+}
 ```
 
-`Retries` and `Timeout` work on `Lookup`, `MyIP` and `MyEntitlement` too. The timeout bounds each attempt rather than the whole call, and defaults to the HTTP client's: 30 seconds unless `WithHTTPClient` supplied another.
+Use a public address for that. The library answers private ones itself, with every field filled in whatever your plan is.
 
-Every request names the SDK in its `User-Agent`, `vpndetection-go/<version>`, object storage's included. A program built on the SDK can put its own name first in the transport it passes to `WithHTTPClient`, which sees that header already set.
+The objects are pointers as well, and that is where a program crashes. On a free key a VPN has `IsVpn` set and `Vpn` nil, so `*result.Vpn.ProviderName` panics. Check each step on the way down:
 
-### A visitor's user agent
+```go
+if vpn := result.Vpn; vpn != nil && vpn.ProviderName != nil {
+    slog.Info("caller on a VPN", "ip", result.IP, "provider", *vpn.ProviderName)
+}
+```
 
-Pass the `User-Agent` of the request you are deciding on, and on a plan that answers it, the answer says whose bot it names and whether this address bears that out, so a real crawler can be told from one forging its agent:
+Treat an answer as read-only, too. Two lookups of one address share the same pointers out of the cache, so a program that changes `result.Location.Country` changes it for every goroutine that asks after it.
+
+## When your deadline passes, the lookup goes on
+
+Left alone, a client waits up to 30 seconds and tries twice more when something breaks. That's right for a script and far too long while a caller waits, which is why `decide` sets a deadline. When it passes, `Lookup` returns at once, with an error that `errors.Is(err, context.DeadlineExceeded)` recognizes. The request goes on in the background and its answer is cached, so the next caller from that address doesn't wait for it.
+
+Create one client and share it between all your goroutines. When 200 of them ask about the same address at the same moment, one request goes out and answers them all, and it carries on even if the first one to ask gives up. A client made `WithoutCache()` does neither: every call sends a request of its own, and the deadline ends it.
+
+## When no answer comes
+
+`errors.As` finds a `*vpndetection.Error` in whatever a lookup failed with:
+
+```go
+var failed *vpndetection.Error
+if errors.As(err, &failed) && failed.Kind == vpndetection.KindQuotaExceeded {
+    slog.Error("no caller is checked until the quota resets", "err", failed)
+}
+```
+
+| `Kind` | What happened | What helps |
+| --- | --- | --- |
+| `KindQuotaExceeded` | your organization's quota is used | the reset, or overage on a paid plan, so tell a person |
+| `KindRateLimited` | you asked too fast, and the retries met the same answer | fewer goroutines at a time; `RetryAfter` is the wait we asked for |
+| `KindUnauthorized` | the API doesn't know the key, or it was revoked or has expired | another key |
+| `KindForbidden` | the key may not do this, or not from this server | its permissions and allowed addresses, in the console |
+| `KindBadRequest` | that was no address, or it was a list and the key is free | correcting the call |
+| `KindServerError` | the API failed | carrying on without an answer |
+| `KindNetwork` | nothing came back, or your deadline passed | the same |
+
+The client has already retried whatever was worth retrying, and `Retryable()` tells you which kinds those are. There is also a `CappedError`, which wraps a `KindQuotaExceeded`, for an answer the API doesn't send today. Whether a caller goes through without an answer depends on what they're after, and [the go-live checklist](https://docs.vpndetection.io/get-started/production?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) takes that moment by moment.
+
+## Check last night's callers in one call
+
+`LookupBatch` takes a list of any length. It needs a [paid plan](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go). With a free key the refusal isn't in `err`, which stays `nil`, but in the `Err` of each address.
+
+```go
+answers, err := client.LookupBatch(ctx, callers) // callers is a []string from your log
+if err != nil {
+    return err // ctx ended before the list did
+}
+for ip, answer := range answers {
+    switch {
+    case answer.Err != nil:
+        slog.Warn("not checked", "ip", ip, "err", answer.Err)
+    case vpndetection.BoolValue(answer.Result.IsTor):
+        slog.Info("key was issued to a Tor user", "ip", ip)
+    }
+}
+```
+
+The map is keyed by the address as you wrote it, and one that appears twice in the list is looked up once. An address that fails has its own `Err` and the others keep their answers. If your quota runs out partway, you keep every answer that came before. A long list goes out in chunks, several at a time. `vpndetection.Concurrency(2)` as a last argument makes it gentler, and `Retries` and `Timeout` can go there too, or on a single `Lookup`.
+
+## Ask whether a crawler is real
+
+Anyone can call themselves Googlebot. Pass on the user agent they sent, and on a [plan that answers `user_agent`](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) you learn whether the crawler's owner vouches for the address:
 
 ```go
 result, err := client.Lookup(ctx, ip, vpndetection.UserAgent(r.UserAgent()))
-if result.UserAgent != nil && result.UserAgent.Verdict == vpndetection.VerdictVerified {
-    // Googlebot, from one of Google's own addresses.
-}
-
-results, err := client.LookupBatch(ctx, ips, vpndetection.UserAgents(map[string]string{
-    "66.249.66.1": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
-}))
-```
-
-The verdict is `VerdictVerified`, `VerdictSpoofed`, `VerdictUnverifiable` or `VerdictNotBot`. `UserAgent` works on `MyIP` too, and on a batch it is every address's agent except one `UserAgents` names. An empty agent sends none, and `UserAgent` is nil on a free key's answers and for a private or reserved address. An answer for an address and an agent is cached apart from that address's plain answer.
-
-### Caching
-
-Answers are cached by default, so repeat lookups of the same address are free:
-
-```go
-client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
-
-result, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(vpndetection.BoolValue(result.IsVpn))    // true, API request
-
-result2, err := client.Lookup(ctx, "45.83.91.1")
-fmt.Println(vpndetection.BoolValue(result2.IsVpn))   // true, no API request, result was cached
-```
-
-An answer whose `CapReached` is true (none is today) is cached for a minute at most, whatever the TTL, and raises `quota_exceeded` again on every hit, so a busy address costs one request a minute. You can change the default cache variables (max size, TTL, etc) on initialization, or even disable it:
-
-```go
-key := vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY"))
-
-client, err := vpndetection.New(key, vpndetection.WithCache(50_000, 6*time.Hour))
-clientNoCache, err := vpndetection.New(key, vpndetection.WithoutCache())
-```
-
-### Private and reserved addresses
-
-Private, loopback, link-local, documentation and multicast addresses (and their IPv6 equivalents, including the 6to4 and Teredo ranges) can never be VPN or proxy infrastructure. The library answers them locally, so they cost no request and no quota:
-
-```go
-result, err := client.Lookup(ctx, "192.168.1.1")
-result.IsBogon   // true, this answer was computed rather than served
-*result.IsVpn    // false
-```
-
-A zone names one of your own network interfaces, so a zoned IPv6 address (`fe80::1%eth0`) is judged without it, and a private one is answered under the text you passed.
-
-Because the answer is computed rather than served, it always carries every field, whatever plan you are on. Do not read your plan's shape off a private address.
-
-The check is available on the client, which is handy when your inputs are addresses anyway:
-
-```go
-client.IsBogon("10.0.0.1")   // true
-client.IsBogon("8.8.8.8")    // false
-```
-
-It is also callable on its own, if you want it without a client:
-
-```go
-vpndetection.IsBogon("10.0.0.1")   // true
-```
-
-### Errors
-
-Failures return a `*vpndetection.Error` carrying a `Kind` and a `Retryable` flag:
-
-```go
-result, err := client.Lookup(ctx, "1.1.1.1")
-var apiErr *vpndetection.Error
-if errors.As(err, &apiErr) {
-    fmt.Println(apiErr.Kind, apiErr.Retryable())
+if err == nil && result.UserAgent != nil && result.UserAgent.Verdict == vpndetection.VerdictSpoofed {
+    return "refuse"
 }
 ```
 
-`Kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`.
+A real one is `VerdictVerified`. `VerdictUnverifiable` and `VerdictNotBot` are the other two, and [the guide to crawlers](https://docs.vpndetection.io/guides/verify-crawlers?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) says what to do with each. An answer is remembered for one address and one user agent together, so a script that makes up a new one each time costs you a lookup each time. `NamesCrawler`, in this module's `middleware` package, tells you which ones claim to be a crawler, and the rest needn't be sent. In a batch, `vpndetection.UserAgents` takes a map from address to agent.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota lasts until the quota resets (or, on a paid plan, until overage is turned on or its cap raised). The library retries rate limits for you, but not if your quota is exceeded.
+## What the client does by itself
 
-### A capped answer
+| | Unless you change it | Change it with |
+| --- | --- | --- |
+| Remembers answers | 10,000 addresses, an hour each | `WithCache(50_000, 6*time.Hour)`, `WithoutCache()` |
+| Tries again | twice, after a rate limit, a server error or a network failure | `WithRetries(n)`, or `Retries(n)` on one call |
+| Gives up on one try | after 30 seconds | `Timeout(d)` on one call, or `WithHTTPClient` with a `Timeout` |
+| Sends a list | eight chunks at a time, of up to 1,000 addresses | `WithConcurrency(n)`, or `Concurrency(n)` on one call |
+| Answers a private address | at once, with no request and `IsBogon` true | nothing; `vpndetection.IsBogon(ip)` is the same check alone |
 
-A key whose organization has spent its quota, or a paid key past its overage cap, is refused with a `429` and no `Retry-After`. `Lookup` returns it as a `*vpndetection.Error` of kind `quota_exceeded`, never retried, and it lasts until the quota resets:
+Write the unit in `WithCache`. A bare `3600` is 3.6 microseconds, so nothing is remembered and every call is a lookup. If you pass an `http.Client` of your own, set its `Timeout`, because your context ends only your wait and not the request behind it. Without one, a request that hangs is never dropped, and every later lookup of that address waits for the same one.
+
+## See what is left of your quota
 
 ```go
-result, err := client.Lookup(ctx, "45.83.91.1")
-var apiErr *vpndetection.Error
-if errors.As(err, &apiErr) && apiErr.Kind == vpndetection.KindQuotaExceeded {
-    // The quota is spent: every lookup fails this way until it resets.
+account, err := client.MyEntitlement(ctx)
+if err != nil {
+    return err
 }
+fmt.Println(account.Plan.Name, account.Usage.Requests, "of", account.Usage.Quota, "until", account.Usage.WindowEnd)
 ```
 
-If an answer ever carries `CapReached` true (none does today), an integration reading it would run on without the fields it was built on. So every such answer is returned as a `*vpndetection.CappedError`, never retried, whose `Result` is the answer, so a catch still has it. It unwraps to a `*vpndetection.Error` of kind `quota_exceeded`, `Retryable()` false, `StatusCode` 200, with the same answer as `Error.Result`, so `errors.As` into either one finds it. No option turns it off. It applies to `Lookup`, `MyIP` and each `LookupBatch` entry, fresh or cached; a batch entry's value is that error, as a failing address's is, and the batch returns. A private address never raises it. A `quota_exceeded` from a 429 is a bare `*vpndetection.Error` with no answer.
+`Usage.HardLimit` is where answers stop, and `nil` there means they don't. If your code depends on the plan, compare `Plan.Key`, since a plan's name can change.
+
+`client.MyIP(ctx)` looks up the address your program calls from. On a server that's the server's own, so run it before you restrict a key to certain addresses. It counts as a lookup and is never cached.
+
+## Refuse Tor from a file
+
+A gateway that only turns Tor away doesn't have to ask about every caller. Every organization may download the Tor IP database, with any key that has the **Download databases** permission. This fetches it when there's a newer build:
 
 ```go
-results, err := client.LookupBatch(ctx, ips)
-for ip, entry := range results {
-    var capped *vpndetection.CappedError
-    if errors.As(entry.Err, &capped) {
-        fmt.Println(ip, "capped:", capped.Result.IP)
+func refresh(ctx context.Context, client *vpndetection.Client, path string) error {
+    published, err := client.Database.Checksums(ctx, "tor_ip_v1", vpndetection.FormatMMDB)
+    if err != nil {
+        return err
     }
+    old, err := os.ReadFile(path)
+    if err == nil && fmt.Sprintf("%x", sha256.Sum256(old)) == published.SHA256 {
+        return nil
+    }
+    _, err = client.Database.DownloadFile(ctx, "tor_ip_v1", vpndetection.FormatMMDB, path)
+    return err
 }
 ```
 
-### Database downloads
-
-If your key carries the `db.download` scope, the licensed databases are available through `client.Database`. `DownloadFile` fetches one to a path, streaming it straight to disk so that nothing bigger than a chunk is ever held in memory:
+Run it once a day. Then the file answers for you, here through `github.com/oschwald/maxminddb-golang/v2`:
 
 ```go
-databases, err := client.Database.List(ctx)
-
-written, err := client.Database.DownloadFile(ctx,
-    "vpn_ip_extended_v1", vpndetection.FormatMMDB, "./vpn_ip_extended_v1.mmdb")
-fmt.Printf("%d bytes\n", written)
-```
-
-Or stream it into a writer of your own, take the time-limited link and run the transfer yourself, or take a small database as bytes:
-
-```go
-written, err := client.Database.Download(ctx, "vpn_ip_extended_v1", vpndetection.FormatMMDB, w)
-url, err := client.Database.DownloadURL(ctx, "vpn_ip_extended_v1", vpndetection.FormatMMDB)
-raw, err := client.Database.DownloadBytes(ctx, "cdn_ip_v1", vpndetection.FormatCSVGZ)
-```
-
-`DownloadBytes` holds the whole file in memory, and the catalog runs from `cdn_ip_v1` at 10 KB to `resproxy_ip_90d_v1` at 1.79 GB, so use `DownloadFile` for anything you have not measured.
-
-From v5.11.1, `client.Database.AtBuild(build)` has the same four calls for the build a `database.updated` webhook names, so the file is the one whose `sha256` the webhook carries rather than whatever is live by the time you ask. `client.Database`'s own fetch the live build. A build is kept 7 days, and one pruned since is a `bad_request` with status 410:
-
-```go
-// dataset and build from a database.updated webhook's data
-written, err := client.Database.AtBuild(build).DownloadFile(ctx,
-    dataset, vpndetection.FormatMMDB, "./"+dataset+".mmdb")
-```
-
-`Format` is a defined string type, so `Format("zip")` compiles. Anything the API does not publish is refused before the request leaves, as a `bad_request` naming what is allowed; `Valid` is the same check for a format you take from a flag or a config file:
-
-```go
-if !vpndetection.Format(fromFlag).Valid() {
-    // csvgz or mmdb
+db, err := maxminddb.Open("tor_ip_v1.mmdb")
+if err != nil {
+    return err
+}
+defer db.Close()
+if db.Lookup(netip.MustParseAddr("192.42.116.16")).Found() {
+    fmt.Println("refuse") // a Tor node in Amsterdam
 }
 ```
+
+Open it again after each refresh. `DownloadFile` writes beside the old file and renames at the end, so a broken download leaves you yesterday's list. The deadline is your context's alone, since some databases are over a gigabyte. For the same reason `DownloadBytes`, which holds the file in memory, is for small ones; `Download` writes to any `io.Writer`, and `DownloadURL` gives you a link that soon expires.
+
+`Database.List` names every database, and its `Standing` says whether you have a license. Without one a download is refused as `KindForbidden`, and [you can ask for an evaluation license](https://vpndetection.io/contact?purpose=evaluation&subject=Evaluation+license&utm_source=readme&utm_medium=referral&utm_campaign=sdk-go). `Database.Metadata` says what's in a file and when it was built. When a webhook names a build, `Database.AtBuild(build)` downloads that one, with the same four calls, for the seven days we keep it. [Fetching files by API](https://docs.vpndetection.io/integrations/database-api?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) covers checking and swapping them, and [File formats](https://docs.vpndetection.io/database/formats?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) how the CSV ones are laid out.
+
+## For apps that sign people in
+
+These calls are for a program whose users have VPNDetection accounts of their own, and none of them sends your API key. [Keys and sign-in](https://docs.vpndetection.io/api/auth?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go#oauth-tokens) explains the flows, the scopes and what each token is good for.
 
 ### Sign in with OAuth (device flow)
 
-A program running on the person's own machine can let them sign in with a browser and pick one of their API keys, instead of asking them to paste it:
+A terminal can't be sent a redirect, so the person opens a page themselves, types a code there and picks one of their keys. We have to have registered the program first, as we did our own command line tool.
 
 ```go
-client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
 device, err := client.Oauth.DeviceAuthorization(ctx, "your-client-id",
     vpndetection.DeviceAuthorizationOptions{Scope: "account.read apikeys.read apikeys.reveal"})
-fmt.Printf("Open %s and enter %s\n", device.VerificationURI, device.UserCode)
-
-token, err := client.Oauth.PollDeviceToken(ctx, "your-client-id", device)
-if token.Apikey == nil {
-    log.Fatal("no API key came back: none was picked, or it cannot be revealed")
+if err != nil {
+    return err
 }
-keyed, err := vpndetection.New(vpndetection.WithAPIKey(*token.Apikey))
+fmt.Printf("Open %s and enter %s\n", device.VerificationURI, device.UserCode)
+token, err := client.Oauth.PollDeviceToken(ctx, "your-client-id", device)
 ```
 
-A denied sign-in satisfies `errors.Is(err, vpndetection.ErrOauthAccessDenied)` and a code that ran out `errors.Is(err, vpndetection.ErrOauthExpiredToken)`. `client.Oauth.Revoke(ctx, "your-client-id", *token.RefreshToken)` signs the machine out again. Only a client we registered, such as our CLI, can use the device flow: an app of your own signs people in with the authorization code flow below.
+`PollDeviceToken` returns once they've decided. A no is `vpndetection.ErrOauthAccessDenied` to `errors.Is`, and a code nobody typed in time is `ErrOauthExpiredToken`. The key is in `token.Apikey`, which is `nil` if they picked none or aren't allowed to show it. `client.Oauth.Revoke` signs the program out again.
 
 ### Sign in with OAuth (authorization code)
 
-An app that can take a browser redirect signs the person in there instead, with a PKCE pair made for that one sign-in:
+For an app of yours that can open a browser and be sent back to. Make a PKCE pair for each sign-in:
 
 ```go
-client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
-redirectURI := "http://127.0.0.1:8765/callback"
 pkce := client.Oauth.CreatePkce()
-
-authURL, err := client.Oauth.AuthorizationURL("your-client-id", redirectURI, pkce.Challenge,
-    vpndetection.AuthorizationURLOptions{Scope: "apikeys.use", State: "your-state"})
-// Open authURL in the browser. Its redirect to redirectURI carries code and state.
-token, err := client.Oauth.ExchangeAuthorizationCode(ctx, "your-client-id", code, pkce.Verifier, redirectURI)
+page, err := client.Oauth.AuthorizationURL(clientID, redirectURI, pkce.Challenge,
+    vpndetection.AuthorizationURLOptions{Scope: "apikeys.use", State: state})
+// Send the browser to page. It returns to redirectURI with a code and your state.
+token, err := client.Oauth.ExchangeAuthorizationCode(ctx, clientID, code, pkce.Verifier, redirectURI)
 ```
 
-Check that `state` came back as you sent it before you exchange `code`, which works once. The client ID can also be the https URL of a client metadata document your app serves, and such an app is never handed a key, so `token.Apikey` stays nil.
+Compare the state with the one you sent before you use the code, which works once. `clientID` can be the https address where your app publishes its metadata. This token never comes with a key. It works at our [MCP server](https://docs.vpndetection.io/integrations/mcp?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go), which looks addresses up with the key that person picked.
 
 ### Register a client
 
-An app with no client ID, and no client metadata document to use as one, registers itself, then signs in with the `ClientID` it gets back as the client ID for `AuthorizationURL` and `ExchangeAuthorizationCode`:
+An app with no such address asks for an ID:
 
 ```go
-client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
-registration, err := client.Oauth.Register(ctx, []string{"http://127.0.0.1:8765/callback"},
-    vpndetection.RegisterOptions{ClientName: "Your App"})
+app, err := client.Oauth.Register(ctx, []string{"http://127.0.0.1:8765/callback"},
+    vpndetection.RegisterOptions{ClientName: "Your app"})
 ```
 
-Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can simply register again.
+`app.ClientID` goes into the two calls above. Redirects are https, or http to a loopback address, whose port may differ each time. An ID that nobody has approved yet isn't kept anywhere, so there's no harm in asking for another.
 
-### Absent is not false
+## Fields your plan leaves out
 
-Every field beyond `IP` is a pointer, because your key decides which of them the API sends, and so is each paid field inside a shared object, such as `Location.City`. A free key's answer leaves out `IsBot`, `IsHosting`, `IsCdn`, the five proxy flags and the carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags, of the detail behind each flag it answers only Tor's and relay's, and it leaves out `Company`, `Abuse`, the finer `Location` members and the AS's `Type`. `CapReached` is false on every answer today. A `nil` pointer means "not in this answer", not "checked, and no".
-
-`IsVpn` and `Asn.Type` are pointers too, so an answer that leaves either out never reads as "not a VPN" or as an empty AS type: both are `nil` where the answer leaves them out. The `middleware` package reports a condition on either as a plan gap and it never matches.
-
-```go
-vpndetection.BoolValue(result.IsHosting)  // when you only want the flag
-result.IsHosting == nil                   // on a free key: not in your plan
-vpndetection.BoolValue(result.IsVpn)      // false for an absent is_vpn too: check result.IsVpn == nil
-vpndetection.BoolValue(result.CapReached) // true only on a capped answer, which Lookup raises (none is today)
-```
+A `nil` field wasn't in the answer, because your plan doesn't include it, and that says nothing about the address. [Plans and fields](https://docs.vpndetection.io/get-started/plans-and-fields?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go#a-missing-field-is-not-false) shows which rule needs which plan.
 
 ## Other Libraries
 
