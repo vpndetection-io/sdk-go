@@ -61,7 +61,7 @@ func main() {
 
 That address is a Windscribe server in Frankfurt, so the program prints `limit`, and the caller gets a key that can make fewer calls. Relays come first because the people on them hide nothing on purpose: their iPhone uses iCloud Private Relay, or their office sends all its traffic through a company gateway. If no answer comes within 800 milliseconds the caller gets a key anyway, and your log has the address to check later.
 
-The import is named because its path ends in `sdk-go/v6` while the package is called `vpndetection`. If the address comes from `r.RemoteAddr`, take the port off with `net.SplitHostPort` first, because `146.70.107.98:51234` is refused as `not a valid IP address`. In a web server, the middleware for [net/http](https://docs.vpndetection.io/integrations/net-http?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) or [Gin](https://docs.vpndetection.io/integrations/gin?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) does this for you.
+The import is named because its path ends in `sdk-go/v6` while the package is called `vpndetection`. If the address comes from `r.RemoteAddr`, take the port off with `net.SplitHostPort` first, because `146.70.107.98:51234` is refused as `not a valid IP address`. In a web server, the middleware for [net/http](https://docs.vpndetection.io/sdks/net-http?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) or [Gin](https://docs.vpndetection.io/sdks/gin?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) does this for you.
 
 ## Nil means nobody checked
 
