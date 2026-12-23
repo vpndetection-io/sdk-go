@@ -99,7 +99,7 @@ func TestACappedCacheHitReturnsACappedErrorAgain(t *testing.T) {
 // kind, and carries no answer to read.
 func TestAnotherQuotaExceededIsNotACappedError(t *testing.T) {
 	spent := &fixedTransport{
-		status: http.StatusTooManyRequests, contentType: "application/json", body: `{"error":"allowance used"}`,
+		status: http.StatusTooManyRequests, contentType: "application/json", body: `{"error":"quota used"}`,
 	}
 	_, err := fixedClient(t, spent).Lookup(t.Context(), "45.83.91.1")
 	var capped *CappedError
@@ -109,7 +109,7 @@ func TestAnotherQuotaExceededIsNotACappedError(t *testing.T) {
 		t.Errorf("Lookup = %v, want a bare 429 quota_exceeded with no answer", err)
 	}
 
-	batch := fixedAnswer(`{"results":{},"errors":{"45.83.91.1":{"status":429,"error":"allowance used"}}}`)
+	batch := fixedAnswer(`{"results":{},"errors":{"45.83.91.1":{"status":429,"error":"quota used"}}}`)
 	answers, err := fixedClient(t, batch).LookupBatch(t.Context(), []string{"45.83.91.1"})
 	if err != nil {
 		t.Fatalf("LookupBatch: %v", err)

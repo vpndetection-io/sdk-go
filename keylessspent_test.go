@@ -10,11 +10,13 @@ import (
 	"testing"
 )
 
-const spentMessage = "lookups without an API key are used up for today; a free key answers on: https://app.vpndetection.io/auth/signup"
+const spentMessage = "this address's quota without an API key is used until it resets; " +
+	"a free key answers on: https://app.vpndetection.io/auth/signup" +
+	"?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit"
 
 // An origin that answers every request with a 429 and no Retry-After, as the
-// API does a lookup with no key past its address's lookups for the day, and
-// keeps what it was asked.
+// API does a lookup with no key past its address's quota, and keeps what it was
+// asked.
 func spentOrigin(t *testing.T) (url string, paths func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -50,10 +52,10 @@ func assertSpent(t *testing.T, err error) {
 	}
 }
 
-// A lookup with no key past its address's daily allowance is a 429 with no
+// A lookup with no key past its address's quota is a 429 with no
 // Retry-After: sent once however many retries the client has, classified
 // quota_exceeded, and its message reaches the caller.
-func TestAKeylessLookupPastItsDaysAllowanceIsSentOnce(t *testing.T) {
+func TestAKeylessLookupPastItsQuotaIsSentOnce(t *testing.T) {
 	for _, call := range []string{"Lookup", "MyIP"} {
 		t.Run(call, func(t *testing.T) {
 			url, paths := spentOrigin(t)
@@ -71,7 +73,7 @@ func TestAKeylessLookupPastItsDaysAllowanceIsSentOnce(t *testing.T) {
 
 // The same 429 refuses a batch whole: every address carries it, and one request
 // went out for the chunk, never one per address or a retry.
-func TestAKeylessBatchPastItsDaysAllowanceIsSentOnce(t *testing.T) {
+func TestAKeylessBatchPastItsQuotaIsSentOnce(t *testing.T) {
 	for _, addresses := range [][]string{{"9.9.9.9"}, {"9.9.9.9", "8.8.8.8"}} {
 		t.Run(strings.Join(addresses, ","), func(t *testing.T) {
 			url, paths := spentOrigin(t)
