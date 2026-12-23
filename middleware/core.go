@@ -107,16 +107,17 @@ type Options[Req any] struct {
 	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
-	// when it names a crawler, and never refuses a request whose answer's
-	// UserAgent verdict is verified, whatever BlockCondition matches; the
-	// answer is still attached. Any other agent, or none, is not sent, since
-	// its verdict could only be not_bot. One address is looked up with at most
-	// MaxAgentsPerAddress crawler agents an hour: past those its lookup sends
-	// none, and a request passes as a crawler only where the answer's
-	// Bot.Verified is true. Only an answer from a plan that includes user_agent
-	// carries a verdict, so on any other key nothing is let through and
-	// OnMissingField says so once. Off by default, so the cache holds one
-	// answer per address rather than one per agent.
+	// when it names a crawler and the client address is a public one, and
+	// never refuses a request whose answer's UserAgent verdict is verified,
+	// whatever BlockCondition matches; the answer is still attached. Any other
+	// agent, or none, is not sent, since its verdict could only be not_bot.
+	// One address is looked up with at most MaxAgentsPerAddress crawler agents
+	// an hour: past those its lookup sends none, and a request passes as a
+	// crawler only where the answer's Bot.Verified is true. Only an answer
+	// from a plan that includes user_agent carries a verdict, so on any other
+	// key nothing is let through and OnMissingField says so once. Off by
+	// default, so the cache holds one answer per address rather than one per
+	// agent.
 	AllowBots bool
 }
 

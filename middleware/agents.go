@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/golang-lru/v2/expirable"
+
+	vpndetection "github.com/vpndetection-io/sdk-go/v6"
 )
 
 // MaxAgentsPerAddress is the most crawler agents one address is looked up with
@@ -68,20 +70,24 @@ func newAgentLedger() *agentLedger {
 	return &agentLedger{seen: expirable.NewLRU[string, *addressAgents](agentsMax, nil, agentsTTL)}
 }
 
-// claim records agent against ip when it names a crawler and the address has
-// room, and says whether the lookup sends it. A known agent is sent again.
+// claim records agent against ip when it names a crawler, ip is a public
+// address and the address has room, and says whether the lookup sends it. A
+// known agent is sent again.
 func (l *agentLedger) claim(ip, agent string) agentClaim {
 	if agent == "" || !NamesCrawler(agent) {
 		return agentClaim{}
 	}
+	address, public := publicAddress(ip)
+	if !public {
+		return agentClaim{}
+	}
 	digest := sha256.Sum256([]byte(agent))
-	ip = addressText(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	known, ok := l.seen.Get(ip)
+	known, ok := l.seen.Get(address)
 	if !ok {
 		known = &addressAgents{}
-		l.seen.Add(ip, known)
+		l.seen.Add(address, known)
 	}
 	if slices.Contains(known.digests, digest) {
 		return agentClaim{named: true, sent: agent}
@@ -94,14 +100,21 @@ func (l *agentLedger) claim(ip, agent string) agentClaim {
 	return agentClaim{named: true, sent: agent}
 }
 
-// addressText is the text an address is bounded under, the one the client
-// caches it under: the IPv4 address an IPv4-mapped one carries, any other IPv6
-// address in RFC 5952 text, and any other string as given. Without it, a header
-// naming one address four ways would get four bounds.
-func addressText(ip string) string {
+// publicAddress is the text an address is bounded under, the one the client
+// looks it up as: the IPv4 address an IPv4-mapped one carries, any other in
+// RFC 5952 text. It is false for a bogon, a zoned address and any other text,
+// none worth a record: a bogon sends no agent and the rest are refused, so a
+// visitor writing the header an address is read from would mint a record per
+// zone or header.
+func publicAddress(ip string) (string, bool) {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {
-		return ip
+		return "", false
 	}
-	return addr.Unmap().String()
+	// Unmap drops an IPv4-mapped address's zone, as the client does.
+	addr = addr.Unmap()
+	if addr.Zone() != "" || vpndetection.IsBogon(addr.String()) {
+		return "", false
+	}
+	return addr.String(), true
 }

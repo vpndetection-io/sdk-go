@@ -8,10 +8,12 @@ package middleware_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -40,9 +42,11 @@ type verdictOrigin struct {
 	anyVerdict string
 	isBot      bool
 	bot        map[string]any
-	mu         sync.Mutex
-	agents     []string
-	sent       []bool
+	// refuses answers what is no address, or is a zoned one, as the API does.
+	refuses bool
+	mu      sync.Mutex
+	agents  []string
+	sent    []bool
 }
 
 func (o *verdictOrigin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +55,14 @@ func (o *verdictOrigin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	o.sent = append(o.sent, sent)
 	o.agents = append(o.agents, strings.Join(agent, ","))
 	o.mu.Unlock()
+	if o.refuses {
+		if addr, err := netip.ParseAddr(strings.TrimPrefix(r.URL.Path, "/")); err != nil || addr.Zone() != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"not a valid IP address"}`))
+			return
+		}
+	}
 	answer := map[string]any{"ip": strings.TrimPrefix(r.URL.Path, "/"), "is_vpn": true}
 	if o.isBot {
 		answer["is_bot"] = true
@@ -376,6 +388,39 @@ func TestSpellingsOfOneIPv6AddressShareOneBoundOfFourAgents(t *testing.T) {
 					sent, len(c.IPs), c.Carries, middleware.MaxAgentsPerAddress)
 			}
 		})
+	}
+}
+
+// A zone and a header are free text, so neither is a new address: no agent goes
+// with them, and their lookup is refused as it was, open or closed.
+func TestAZonedAddressOrOtherTextEarnsNoAgent(t *testing.T) {
+	const public = "2606:4700:4700::1111"
+	for _, failClosed := range []bool{false, true} {
+		origin := &verdictOrigin{anyVerdict: "verified", isBot: true, refuses: true}
+		options := peerOptions(t, origin)
+		options.FailClosed = failClosed
+		core := newCore(t, options, botCondition, nil, func(address string) string { return address })
+		for n := 1; n <= 4; n++ {
+			if evaluate(t, core, public, crawlerAgent(n)).Blocked {
+				t.Errorf("agent %d was refused", n)
+			}
+		}
+		texts := []string{strings.Repeat("z", 8192), "66.249.66.1:443"}
+		for n := range 4 {
+			texts = append(texts, fmt.Sprintf("%s%%zone%d", public, n))
+		}
+		for n, text := range texts {
+			lookup := evaluate(t, core, text, crawlerAgent(n+5))
+			var apiErr *vpndetection.Error
+			refused := errors.As(lookup.Err, &apiErr) && apiErr.Kind == vpndetection.KindBadRequest
+			if !refused || lookup.Blocked != failClosed {
+				t.Errorf("%.40q: Err = %v, Blocked = %v, want bad_request, %v", text, lookup.Err,
+					lookup.Blocked, failClosed)
+			}
+		}
+		if len(origin.sent) != 4+len(texts) || slices.Contains(origin.sent[4:], true) {
+			t.Errorf("the origin saw an agent sent as %v, want the public address's four alone", origin.sent)
+		}
 	}
 }
 
