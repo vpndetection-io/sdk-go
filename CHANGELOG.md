@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.2.3 - 2026-12-23
+
+### Fixes
+
+- Middleware: allowBots remembers only a public address ([`9139a11`](https://github.com/vpndetection-io/sdk-go/commit/9139a11be27120b7d0b14b88a5d4e8c6ccab77ad))
+- Middleware: name a non-public client address without its zone ([`40368b7`](https://github.com/vpndetection-io/sdk-go/commit/40368b7d0b55f8bdcfee4ad06d6195cde5db7086))
+- Spec 2026.12.22.2: a spent quota, in place of an allowance ([`e0738db`](https://github.com/vpndetection-io/sdk-go/commit/e0738dbec7ad8bccfa725d5d3119278d25a94712))
+- Middleware: allowBots sends the User-Agent of 14 more named crawlers ([`a30fa4b`](https://github.com/vpndetection-io/sdk-go/commit/a30fa4b7d808d43afe97aafcce387d175dd92c0f))
+
 ## 6.2.2 - 2026-12-22
 
 ### Fixes
