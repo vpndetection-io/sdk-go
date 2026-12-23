@@ -354,6 +354,36 @@ func TestCorpusTheBogonWarningIsOnceWhateverTheAddress(t *testing.T) {
 	}
 }
 
+// Any text may follow a zone's %, and a visitor can write the header it is in.
+func TestTheBogonWarningNamesTheAddressWithoutItsZone(t *testing.T) {
+	const zoned = "fe80::1%\x1b[2J forged log text"
+	var logged syncBuilder
+	var requests atomic.Int32
+	core, err := middleware.New(middleware.Options[string]{
+		BaseURL: serves(t, keylessBody(``), &requests).URL,
+		Logger:  slog.New(slog.NewTextHandler(&logged, nil)),
+	}, selectorOf(zoned))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	lookup, err := core.Evaluate(t.Context(), "request")
+	if err != nil || lookup.Err != nil || lookup.IP != zoned || lookup.Result == nil || lookup.Result.IP != zoned {
+		t.Fatalf("Evaluate = %+v, %v, want an answer under the text as passed", lookup, err)
+	}
+	got := logged.String()
+	if !strings.Contains(got, "as fe80::1, which is not a public address") {
+		t.Errorf("warned %q, want the address named as fe80::1", got)
+	}
+	for _, part := range []string{"forged", "%", `\x1b`, "\x1b", "[2J"} {
+		if strings.Contains(got, part) {
+			t.Errorf("warned %q, which holds %q from the zone", got, part)
+		}
+	}
+	if requests.Load() != 0 {
+		t.Errorf("the origin got %d requests, want none for a bogon", requests.Load())
+	}
+}
+
 func TestCorpusRefusesAConditionThatConstrainsNothing(t *testing.T) {
 	for _, c := range corpus(t).Middleware.InvalidConditions {
 		t.Run(c.Name, func(t *testing.T) {
