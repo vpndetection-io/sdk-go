@@ -90,18 +90,19 @@ func Matches(conditions Conditions, result *vpndetection.Result) bool {
 	return false
 }
 
-// MissingMembers names the top-level members a condition asks about that this
-// answer did not carry, and by its path (asn.type) a member inside an object
-// every plan gets that the answer left out.
+// MissingMembers names the members a condition asks about that this answer did
+// not carry, each by its path (hosting, location.city, vpn.confidence).
 //
 // A field your plan does not include is absent rather than false, so a
 // condition naming one can never match and the block would silently never fire.
-// Gating is per top-level member, which is why only the first path segment is
-// checked: a detail object present but empty is a real answer meaning the flag
-// is false, not a plan gap.
+// The API leaves a member out of an object only where the plan lacks it, so
+// every object the answer holds is checked too. A detail object present but
+// empty is a real answer meaning its flag is false, so nothing inside it is
+// missing, and a list is never missing.
 //
-// The AS's type is the one member inside an object every plan gets that a plan
-// leaves out (a free key's AS has none), so it is reported by its path.
+// A number, a string or a flag holds no members, so a nested condition inside
+// one can never match, and each of its terms is reported by its path too: that
+// is where a misspelled bound operator shows (resproxy.hits.gtee).
 //
 // A bogon's answer reports nothing missing: it is synthesized in the widest
 // shape, so every member is present but a user agent's verdict, which the API
@@ -119,32 +120,37 @@ func MissingMembers(conditions Conditions, result *vpndetection.Result) []string
 	return missing
 }
 
-// The members inside an object the answer carries that a plan can still leave
-// out, by path.
-var nestedPlanGaps = map[string]bool{"asn.type": true}
-
-// Reports a top-level member the answer lacks, and below it only nestedPlanGaps:
-// gating is per top-level member, so a member missing inside an object the
-// answer carries is no plan gap.
 func collectMissing(condition BlockCondition, value reflect.Value, prefix string, seen map[string]bool,
 	missing *[]string) {
 	for member, want := range condition {
+		if ConstraintCount(want) == 0 {
+			continue
+		}
 		path := prefix + member
-		if ConstraintCount(want) == 0 || seen[path] {
-			continue
-		}
 		field, ok := fieldFor(value, member)
-		if prefix == "" && (!ok || isAbsent(field)) || nestedPlanGaps[path] && ok && isAbsent(field) {
-			seen[path] = true
-			*missing = append(*missing, path)
+		if !ok || isAbsent(field) {
+			if !seen[path] {
+				seen[path] = true
+				*missing = append(*missing, path)
+			}
 			continue
 		}
-		if nested, isObject := want.(BlockCondition); isObject {
-			if got := deref(field); got.Kind() == reflect.Struct {
-				collectMissing(nested, got, path+".", seen, missing)
-			}
+		nested, isObject := want.(BlockCondition)
+		got := deref(field)
+		if isObject && got.Kind() != reflect.Slice && (got.Kind() != reflect.Struct || !isEmptyObject(got)) {
+			collectMissing(nested, got, path+".", seen, missing)
 		}
 	}
+}
+
+// An object the answer served with no member in it, which is a false flag's.
+func isEmptyObject(v reflect.Value) bool {
+	for i := 0; i < v.NumField(); i++ {
+		if !v.Field(i).IsZero() {
+			return false
+		}
+	}
+	return true
 }
 
 // Validate refuses a condition that constrains nothing, and a term no answer
