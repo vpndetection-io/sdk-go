@@ -162,7 +162,8 @@ func isEmptyObject(v reflect.Value) bool {
 // built beats discovering it in production. A Bound with no limit is the same
 // mistake in a member, and a term of a type matchesValue cannot compare (a
 // pointer, a plain map, a struct) or a plain NaN number is the opposite one: it
-// blocks nobody and says nothing.
+// blocks nobody and says nothing. So is a bound written as a map or a nested
+// condition, {"gte": 5}: write Gte(5).
 func Validate(conditions Conditions) error {
 	if len(conditions) == 0 {
 		return nil
@@ -194,6 +195,10 @@ func checkMembers(condition BlockCondition, prefix string) error {
 // answer equals. A nil or false member is ignored, but inside a list it is a
 // term that never matches.
 func checkTerm(want any, path string, inList bool) error {
+	if isPlainBound(want) {
+		return fmt.Errorf("vpndetection: block condition term %s is a bound written as a plain map, %v, "+
+			"which no answer matches; build it with Bound, as in middleware.Gte(5)", path, want)
+	}
 	switch w := want.(type) {
 	case nil:
 		if !inList {
@@ -228,6 +233,21 @@ func checkTerm(want any, path string, inList bool) error {
 	}
 	return fmt.Errorf("vpndetection: block condition term %s is a %T, which no answer matches; use a "+
 		"string, a number, a bool, a slice or AnyOf of those, a Bound, or a nested BlockCondition", path, want)
+}
+
+// A map of nothing but a bound's operators, a nested BlockCondition included,
+// which names no member any answer holds.
+func isPlainBound(want any) bool {
+	value := reflect.ValueOf(want)
+	if value.Kind() != reflect.Map || value.Type().Key().Kind() != reflect.String || value.Len() == 0 {
+		return false
+	}
+	for _, key := range value.MapKeys() {
+		if !slices.Contains([]string{"gte", "gt", "lte", "lt"}, key.String()) {
+			return false
+		}
+	}
+	return true
 }
 
 // A Bound with no limit holds for every number, and a NaN one for every number
