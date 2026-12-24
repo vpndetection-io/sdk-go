@@ -125,6 +125,7 @@ func TestCorpusACappedLookupIsAFailedLookup(t *testing.T) {
 			}))
 			t.Cleanup(origin.Close)
 			core, err := middleware.New(middleware.Options[string]{
+				APIKey:         "key",
 				BaseURL:        origin.URL,
 				BlockCondition: toConditions(t, c.Condition),
 				FailClosed:     failClosed,
@@ -193,6 +194,7 @@ func TestCorpusASpentQuotaIsAFailedLookupLoggedOnce(t *testing.T) {
 			}))
 			t.Cleanup(origin.Close)
 			core, err := middleware.New(middleware.Options[string]{
+				APIKey:         "key",
 				BaseURL:        origin.URL,
 				BlockCondition: toConditions(t, c.Condition),
 				FailClosed:     failClosed,
@@ -236,17 +238,15 @@ func TestCorpusASpentQuotaIsAFailedLookupLoggedOnce(t *testing.T) {
 	}
 }
 
-// Only a quota_exceeded writes the line: a server error, a rate limit that asks
-// for a wait, a refused key and a lookup that timed out fail the same way open
-// and say nothing.
-func TestAFailedLookupThatIsNotAQuotaLogsNothing(t *testing.T) {
+// Only a quota_exceeded or a refused key writes at error level: a server error, a
+// rate limit that asks for a wait and a bad request write nothing there.
+func TestAFailedLookupThatIsNotAQuotaNorARefusedKeyLogsNothingAtErrorLevel(t *testing.T) {
 	for name, serve := range map[string]func(w http.ResponseWriter){
 		"a server error": func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
 		"a rate limit": func(w http.ResponseWriter) {
 			w.Header().Set("Retry-After", "30")
 			w.WriteHeader(http.StatusTooManyRequests)
 		},
-		"a refused key": func(w http.ResponseWriter) { w.WriteHeader(http.StatusUnauthorized) },
 		"a bad request": func(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -258,6 +258,7 @@ func TestAFailedLookupThatIsNotAQuotaLogsNothing(t *testing.T) {
 			}))
 			t.Cleanup(origin.Close)
 			core, err := middleware.New(middleware.Options[string]{
+				APIKey:  "key",
 				BaseURL: origin.URL,
 				Logger:  slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
 			}, selectorOf(publicIP))
@@ -270,8 +271,8 @@ func TestAFailedLookupThatIsNotAQuotaLogsNothing(t *testing.T) {
 					t.Fatalf("Evaluate = %+v, %v, want a failed lookup that passes", lookup, err)
 				}
 			}
-			if logged.Len() != 0 {
-				t.Errorf("logged %q, want nothing: it is not a quota_exceeded", logged.String())
+			if strings.Contains(logged.String(), "level=ERROR") {
+				t.Errorf("logged %q, want no error: it is neither a spent quota nor a refused key", logged.String())
 			}
 		})
 	}
@@ -288,6 +289,7 @@ func TestAnUncappedLookupLogsNothing(t *testing.T) {
 			var logged syncBuilder
 			var requests atomic.Int32
 			core, err := middleware.New(middleware.Options[string]{
+				APIKey:         "key",
 				BaseURL:        serves(t, body, &requests).URL,
 				BlockCondition: middleware.Conditions{{"is_vpn": true}},
 				Logger:         slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
@@ -320,6 +322,7 @@ func TestCorpusTheBogonWarningIsOnceWhateverTheAddress(t *testing.T) {
 		return middleware.RequestView{Header: header.Get, FrameworkIP: func() string { return "" }}
 	})
 	core, err := middleware.New(middleware.Options[http.Header]{
+		APIKey:         "key",
 		BaseURL:        serves(t, keylessBody(``), &requests).URL,
 		BlockCondition: middleware.Conditions{{"is_bot": true}},
 		Logger:         slog.New(slog.NewTextHandler(&logged, nil)),
@@ -360,6 +363,7 @@ func TestTheBogonWarningNamesTheAddressWithoutItsZone(t *testing.T) {
 	var logged syncBuilder
 	var requests atomic.Int32
 	core, err := middleware.New(middleware.Options[string]{
+		APIKey:  "key",
 		BaseURL: serves(t, keylessBody(``), &requests).URL,
 		Logger:  slog.New(slog.NewTextHandler(&logged, nil)),
 	}, selectorOf(zoned))

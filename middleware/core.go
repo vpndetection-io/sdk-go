@@ -20,10 +20,9 @@ const (
 	DefaultRetries = 0
 )
 
-// cappedLogEvery is how often a quota_exceeded lookup is logged, a capped answer
-// and a spent quota's 429 alike: once a minute is a signal, and one line per
-// request would be an outage of its own.
-const cappedLogEvery = time.Minute
+// failureLogEvery is how often a kind of failed lookup is logged: once a minute
+// is a signal, and one line per request would be an outage of its own.
+const failureLogEvery = time.Minute
 
 // RequestView is enough of an incoming request for a selector to work with,
 // whatever framework it came from. An adapter supplies one of these per request.
@@ -102,8 +101,10 @@ type Options[Req any] struct {
 	OnMissingField MissingFieldAction
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
-	// Logger receives the warnings, and the error a quota_exceeded failure logs
-	// (a spent quota, or an answer whose CapReached is true).
+	// Logger receives the warnings, and a line for a failed lookup: at error
+	// level a spent quota or capped answer (quota_exceeded) and a refused key
+	// (unauthorized, forbidden), and as a warning a network, server_error or
+	// rate_limited failure. Each of those three is logged at most once a minute.
 	// Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header with its lookup
@@ -136,8 +137,8 @@ type Core[Req any] struct {
 	logger         *slog.Logger
 	now            func() time.Time
 
-	cappedMu sync.Mutex
-	cappedAt time.Time
+	// The three limiters a failed lookup's lines run on.
+	capped, refused, failed window
 
 	// The bogon warning is once per middleware rather than once per message:
 	// the message names the address, which a visitor can write.
@@ -197,6 +198,12 @@ func New[Req any](options Options[Req], defaultIPSelector IPSelector[Req]) (*Cor
 	if options.AllowBots {
 		agents = newAgentLedger()
 	}
+	// An environment variable nobody set reads as no key at all, and every
+	// lookup then succeeds or fails without saying why nothing matches.
+	if options.Client == nil && strings.TrimSpace(options.APIKey) == "" {
+		logger.Warn("vpndetection: no API key is set, so a block condition may never match. Set " +
+			"Options.APIKey, or pass your own Client; create a key at https://app.vpndetection.io")
+	}
 	return &Core[Req]{
 		client:         client,
 		selector:       selector,
@@ -221,7 +228,8 @@ func (c *Core[Req]) Blocking() bool { return len(c.condition) > 0 }
 // does not serve, with OnMissingField set to error. A failed LOOKUP is not an
 // error here: it lands on Lookup.Err and the request is let through, unless
 // FailClosed is set. A spent quota and an answer whose CapReached is true are
-// failed lookups.
+// failed lookups. A failed lookup is logged by its kind, as Options.Logger
+// describes.
 func (c *Core[Req]) Evaluate(ctx context.Context, request Req) (*Lookup, error) {
 	return c.EvaluateAgent(ctx, request, "")
 }
@@ -266,7 +274,11 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}
 	result, err := c.client.Lookup(lookupCtx, ip, options...)
 	if err != nil {
-		c.reportCapped(ctx, err)
+		// A visitor who went away canceled their own lookup: nothing failed,
+		// and a visitor can do that at will.
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			c.logFailure(ctx, err)
+		}
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed}, nil
 	}
 	if len(c.condition) > 0 {
@@ -293,25 +305,35 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 	}, nil
 }
 
-// reportCapped logs a quota_exceeded failure at error level, naming it, at most
-// once a minute: a spent quota's 429 and an answer whose CapReached is true
-// share the one limiter. With no answer to check, every request passes
-// unchecked and this is the one signal that says so. Any other failure logs
-// nothing here.
-func (c *Core[Req]) reportCapped(ctx context.Context, err error) {
+// logFailure is the one signal a site that fails open gets that its requests are
+// not being checked. Beyond a spent quota's own message, a line names the kind
+// of failure alone: never the error's text, the address or anything of the
+// request. A bad_request is logged nowhere, since a visitor can cause one.
+func (c *Core[Req]) logFailure(ctx context.Context, err error) {
 	var apiErr *vpndetection.Error
-	if !errors.As(err, &apiErr) || apiErr.Kind != vpndetection.KindQuotaExceeded {
+	if !errors.As(err, &apiErr) {
 		return
 	}
-	c.cappedMu.Lock()
-	now := c.now()
-	logged := !c.cappedAt.IsZero() && now.Sub(c.cappedAt) < cappedLogEvery
-	if !logged {
-		c.cappedAt = now
+	outcome := "let through"
+	if c.failClosed {
+		outcome = "refused"
 	}
-	c.cappedMu.Unlock()
-	if !logged {
-		c.logger.ErrorContext(ctx, "vpndetection: lookup failed with quota_exceeded: "+apiErr.Message)
+	switch apiErr.Kind {
+	case vpndetection.KindQuotaExceeded:
+		if c.capped.open(c.now()) {
+			c.logger.ErrorContext(ctx, "vpndetection: lookup failed with quota_exceeded: "+apiErr.Message)
+		}
+	case vpndetection.KindUnauthorized, vpndetection.KindForbidden:
+		if c.refused.open(c.now()) {
+			c.logger.ErrorContext(ctx, fmt.Sprintf("vpndetection: a lookup failed with %s: the API refused "+
+				"this API key, so requests are not being checked. This one was %s, with nothing attached. "+
+				"Set a key that works (logged at most once a minute).", apiErr.Kind, outcome))
+		}
+	case vpndetection.KindNetwork, vpndetection.KindServerError, vpndetection.KindRateLimited:
+		if c.failed.open(c.now()) {
+			c.logger.WarnContext(ctx, fmt.Sprintf("vpndetection: a lookup failed with %s, so this request "+
+				"was %s without being checked (logged at most once a minute).", apiErr.Kind, outcome))
+		}
 	}
 }
 
@@ -425,6 +447,22 @@ func BindSelectors[Req any](view func(Req) RequestView) Selectors[Req] {
 			}
 		},
 	}
+}
+
+// window lets one call through every failureLogEvery.
+type window struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (w *window) open(now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.last.IsZero() && now.Sub(w.last) < failureLogEvery {
+		return false
+	}
+	w.last = now
+	return true
 }
 
 // warnedKinds remembers which warnings were logged. A misconfiguration is the

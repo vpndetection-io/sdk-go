@@ -95,6 +95,7 @@ func TestAFailedLookupIsSentAsOftenAsRetriesSays(t *testing.T) {
 			}))
 			t.Cleanup(origin.Close)
 			core, err := middleware.New(middleware.Options[string]{
+				APIKey:  "key",
 				BaseURL: origin.URL,
 				Retries: c.retries,
 			}, selectorOf(publicIP))
@@ -128,7 +129,7 @@ func TestByDefaultAHungLookupLetsTheRequestThrough(t *testing.T) {
 	// Runs before Close, which waits for the handler: the request outlives the
 	// caller that gave up on it.
 	t.Cleanup(func() { close(release) })
-	core, err := middleware.New(middleware.Options[string]{BaseURL: origin.URL}, selectorOf(publicIP))
+	core, err := middleware.New(middleware.Options[string]{APIKey: "key", BaseURL: origin.URL}, selectorOf(publicIP))
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -158,6 +159,7 @@ func TestAnIsBotConditionBlocksABotsAddressAndPassesAnother(t *testing.T) {
 			_, _ = io.WriteString(w, `{"ip":"9.9.9.9","is_vpn":false,"is_bot":`+isBot+`}`)
 		}))
 		core, err := middleware.New(middleware.Options[string]{
+			APIKey:         "key",
 			BaseURL:        origin.URL,
 			BlockCondition: middleware.Conditions{{"is_bot": true}},
 		}, selectorOf(publicIP))
@@ -258,6 +260,7 @@ func TestAConditionOnTheASsTypeBlocksWhereTheAnswerCarriesIt(t *testing.T) {
 		var requests atomic.Int32
 		var warnings strings.Builder
 		core, err := middleware.New(middleware.Options[string]{
+			APIKey:         "key",
 			BaseURL:        serves(t, keylessBody(asnType), &requests).URL,
 			BlockCondition: middleware.Conditions{{"asn": middleware.BlockCondition{"type": "hosting"}}},
 			Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
@@ -283,6 +286,7 @@ func TestAConditionOnTheASsTypeBlocksWhereTheAnswerCarriesIt(t *testing.T) {
 func TestAnIsBotConditionIsReportedWhereTheAnswerLeavesItOut(t *testing.T) {
 	var requests atomic.Int32
 	core, err := middleware.New(middleware.Options[string]{
+		APIKey:         "key",
 		BaseURL:        serves(t, keylessBody(``), &requests).URL,
 		BlockCondition: middleware.Conditions{{"is_bot": true}},
 		OnMissingField: middleware.MissingFieldError,
@@ -359,6 +363,7 @@ func TestARequestIsNotBlockedForAnIsVpnItsAnswerLeftOut(t *testing.T) {
 	var requests atomic.Int32
 	var warnings strings.Builder
 	core, err := middleware.New(middleware.Options[string]{
+		APIKey:         "key",
 		BaseURL:        serves(t, freeKeyBasicsBody, &requests).URL,
 		BlockCondition: middleware.Conditions{{"is_vpn": true}},
 		Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),
@@ -385,6 +390,7 @@ func TestAnIsVpnConditionBlocksWhereTheAnswerCarriesIt(t *testing.T) {
 		var warnings strings.Builder
 		body := strings.Replace(freeKeyBasicsBody, `"is_relay"`, `"is_vpn":`+isVpn+`,"is_relay"`, 1)
 		core, err := middleware.New(middleware.Options[string]{
+			APIKey:         "key",
 			BaseURL:        serves(t, body, &requests).URL,
 			BlockCondition: middleware.Conditions{{"is_vpn": true}},
 			Logger:         slog.New(slog.NewTextHandler(&warnings, nil)),

@@ -26,6 +26,7 @@ func TestACappedLookupIsLoggedOnceAMinutePerMiddleware(t *testing.T) {
 	t.Cleanup(origin.Close)
 	build := func(logged *strings.Builder) *Core[string] {
 		core, err := New(Options[string]{
+			APIKey:  "key",
 			BaseURL: origin.URL,
 			Logger:  slog.New(slog.NewTextHandler(logged, nil)),
 		}, func(string) string { return "9.9.9.9" })
