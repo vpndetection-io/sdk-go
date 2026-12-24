@@ -228,590 +228,624 @@ func (e OauthAuthorizeParamsCodeChallengeMethod) Valid() bool {
 	}
 }
 
-// AbuseContact Where to report abuse from the address, from our IP Abuse Contact
-// database. On a paid plan. Every key is present whenever the object is: empty
-// strings where no record covers the address.
+// AbuseContact Whom to write to when somebody attacks you or sends spam from the address. The fields are empty when we have no contact. On the `max` tier.
 type AbuseContact struct {
-	// Address Its postal address.
+	// Address The contact's postal address, empty when none is published.
 	//
 	// Example: Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania
 	Address *string `json:"address,omitempty"`
 
-	// Country ISO 3166 country code.
+	// Country The country of the address block, as a two-letter ISO 3166 code.
 	//
 	// Example: AT
 	Country *string `json:"country,omitempty"`
 
-	// Email Where to report abuse from the address.
+	// Email Where to send the report. Say when it happened, and quote the lines of your log.
 	//
 	// Example: abuse@m247.ro
 	Email string `json:"email"`
 
-	// Name The contact.
+	// Name Who the contact is: a desk, a person, or the organization that holds the block.
 	//
 	// Example: M247 Europe
 	Name *string `json:"name,omitempty"`
 
-	// Network The registry block it was derived from.
+	// Network The block of addresses the contact answers for, as its first and its last.
 	//
 	// Example: 146.70.116.0-146.70.116.255
 	Network *string `json:"network,omitempty"`
 
-	// Phone Its phone number.
+	// Phone The contact's phone number, empty when none is published.
 	//
 	// Example:
 	Phone *string `json:"phone,omitempty"`
 
-	// UnvalidatedSince Since when it has not.
+	// UnvalidatedSince The day since which the contact has left ARIN's check without an answer. It is empty when it did answer, and where nobody checks.
 	//
 	// Example:
 	UnvalidatedSince *string `json:"unvalidated_since,omitempty"`
 
-	// Validated ARIN reports the contact answered its yearly validation.
+	// Validated Whether the contact answered ARIN's yearly check. Other registries publish no such thing, so outside ARIN's region (the United States, Canada and many Caribbean and North Atlantic islands) `false` tells you nothing about the contact.
 	//
 	// Example: false
 	Validated *bool `json:"validated,omitempty"`
 }
 
-// AccountCreateApikeyRequest defines model for AccountCreateApikeyRequest.
+// AccountCreateApikeyRequest What to call a new key, and what it may do.
 type AccountCreateApikeyRequest struct {
-	// AllowedScopes What the new key may do. Omit for a key that carries no named scope, which is the safe default.
+	// AllowedScopes What the key may do: `ip.lookup` to look addresses up, `db.download` to download databases. Leave it out and the key can do neither, until somebody gives it a permission in the console. A name we don't know isn't refused, so a misspelled one goes in as it is and allows nothing.
 	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
 
-	// Name A label you will recognize later. Shown wherever the key is listed.
+	// Name What to call the key, such as the service that will send it. You see this name wherever the key is listed.
 	Name string `json:"name"`
 }
 
-// AccountCreatedApikey defines model for AccountCreatedApikey.
+// AccountCreatedApikey A new key, or a newly rotated one, with its secret.
 type AccountCreatedApikey struct {
-	AllowedCidrs  *[]string          `json:"allowed_cidrs,omitempty"`
-	AllowedScopes *[]string          `json:"allowed_scopes,omitempty"`
-	ID            openapi_types.UUID `json:"id"`
+	// AllowedCidrs The addresses a new key may be sent from: an empty list, which means anywhere. Set them in the console. Missing after a rotation, which changes nothing about them.
+	AllowedCidrs *[]string `json:"allowed_cidrs,omitempty"`
 
-	// Key The secret. Returned once, here, and never again.
-	Key       string  `json:"key"`
-	KeyPrefix *string `json:"key_prefix,omitempty"`
-	Name      *string `json:"name,omitempty"`
-	Rc        string  `json:"rc"`
-}
+	// AllowedScopes What a new key may do. Missing after a rotation, which changes nothing about it.
+	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
 
-// AccountCredential The kind of credential that made the call.
-type AccountCredential struct {
-	// ID The key's ID for an API key; null for a token.
-	ID   *openapi_types.UUID   `json:"id"`
-	Kind AccountCredentialKind `json:"kind"`
-}
-
-// AccountCredentialKind defines model for AccountCredential.Kind.
-type AccountCredentialKind string
-
-// AccountOrg defines model for AccountOrg.
-type AccountOrg struct {
-	Created *time.Time         `json:"created,omitempty"`
-	ID      openapi_types.UUID `json:"id"`
-	Name    *string            `json:"name,omitempty"`
-}
-
-// AccountOrgMember defines model for AccountOrgMember.
-type AccountOrgMember struct {
-	// Created When they joined the organization.
-	Created time.Time `json:"created"`
-
-	// Email The member's primary address.
-	Email    *openapi_types.Email `json:"email,omitempty"`
-	Fullname *string              `json:"fullname,omitempty"`
-
-	// IsOwner Whether they own the organization.
-	IsOwner *bool `json:"is_owner,omitempty"`
-
-	// MemberID The membership itself, distinct from the person's account.
-	MemberID openapi_types.UUID `json:"member_id"`
-
-	// Roles The member's roles in this organization.
-	Roles []string `json:"roles"`
-
-	// UserID The member's account.
-	UserID openapi_types.UUID `json:"user_id"`
-}
-
-// AccountOrgMembers defines model for AccountOrgMembers.
-type AccountOrgMembers struct {
-	// Members Every member of the organization, the longest-standing first.
-	Members []AccountOrgMember `json:"members"`
-	Rc      string             `json:"rc"`
-}
-
-// AccountOrgRef defines model for AccountOrgRef.
-type AccountOrgRef struct {
+	// ID The key's ID, which rotating, revoking and revealing it take.
 	ID openapi_types.UUID `json:"id"`
-}
 
-// AccountOrgWrap defines model for AccountOrgWrap.
-type AccountOrgWrap struct {
-	Org AccountOrg `json:"org"`
-	Rc  string     `json:"rc"`
-}
+	// Key The secret, which is what your server sends as its API key. Keep it where only that server can read it. If it gets lost, `reveal` or the console shows it again, to whoever is allowed to see keys.
+	Key string `json:"key"`
 
-// AccountRc defines model for AccountRc.
-type AccountRc struct {
-	// Rc The outcome. `SUCCESS` on success; otherwise the reason.
+	// KeyPrefix How the key begins, enough to recognize it in a config file and too little to use it.
+	KeyPrefix *string `json:"key_prefix,omitempty"`
+
+	// Name What your organization calls the key.
+	Name *string `json:"name,omitempty"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
 	Rc string `json:"rc"`
 }
 
-// AccountRevealedApikey defines model for AccountRevealedApikey.
+// AccountCredential What the call was made with.
+type AccountCredential struct {
+	// ID Null, since `kind` is always `oauth`. An API key's own ID would stand here.
+	ID *openapi_types.UUID `json:"id"`
+
+	// Kind Always `oauth`, for an access token. An API key is refused before it gets this answer.
+	Kind AccountCredentialKind `json:"kind"`
+}
+
+// AccountCredentialKind Always `oauth`, for an access token. An API key is refused before it gets this answer.
+type AccountCredentialKind string
+
+// AccountOrg An organization.
+type AccountOrg struct {
+	// Created When the organization was made, or null when that isn't known.
+	Created *time.Time `json:"created,omitempty"`
+
+	// ID The organization's ID.
+	ID openapi_types.UUID `json:"id"`
+
+	// Name The organization's name, as the console shows it.
+	Name *string `json:"name,omitempty"`
+}
+
+// AccountOrgMember One person's place in an organization.
+type AccountOrgMember struct {
+	// Created When the member joined.
+	Created time.Time `json:"created"`
+
+	// Email The member's primary email address, or null when there is none.
+	Email *openapi_types.Email `json:"email,omitempty"`
+
+	// Fullname The member's name, or null when they gave none.
+	Fullname *string `json:"fullname,omitempty"`
+
+	// IsOwner Whether the member owns the organization.
+	IsOwner *bool `json:"is_owner,omitempty"`
+
+	// MemberID The ID of this membership. The same person has another one in each organization they are in.
+	MemberID openapi_types.UUID `json:"member_id"`
+
+	// Roles The member's roles in this organization, such as `admin` or `member`.
+	Roles []string `json:"roles"`
+
+	// UserID The ID of the person's account, the same in every organization.
+	UserID openapi_types.UUID `json:"user_id"`
+}
+
+// AccountOrgMembers The people in an organization.
+type AccountOrgMembers struct {
+	// Members Everybody in the organization, whoever joined first at the top.
+	Members []AccountOrgMember `json:"members"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
+}
+
+// AccountOrgRef An organization, by its ID alone.
+type AccountOrgRef struct {
+	// ID The organization's ID.
+	ID openapi_types.UUID `json:"id"`
+}
+
+// AccountOrgWrap The organization a token is limited to.
+type AccountOrgWrap struct {
+	// Org An organization.
+	Org AccountOrg `json:"org"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
+}
+
+// AccountRc How the call ended, as a code.
+type AccountRc struct {
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
+}
+
+// AccountRevealedApikey A key's secret, read back.
 type AccountRevealedApikey struct {
-	// Key The secret.
+	// Key The secret, to be kept like a password.
 	Key string `json:"key"`
-	Rc  string `json:"rc"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
 }
 
-// AccountUser defines model for AccountUser.
+// AccountUser The person a token acts for.
 type AccountUser struct {
-	Email    *openapi_types.Email `json:"email,omitempty"`
-	Fullname *string              `json:"fullname,omitempty"`
-	ID       openapi_types.UUID   `json:"id"`
+	// Email The person's primary email address.
+	Email *openapi_types.Email `json:"email,omitempty"`
+
+	// Fullname The person's name, or an empty string when they gave none.
+	Fullname *string `json:"fullname,omitempty"`
+
+	// ID The ID of the person's account.
+	ID openapi_types.UUID `json:"id"`
 }
 
-// ApikeyDetail Key METADATA. Never the key itself.
+// ApikeyDetail An API key without its secret.
 type ApikeyDetail struct {
-	// AllowedCidrs Source-IP allowlist. EMPTY MEANS UNRESTRICTED, not deny-all.
-	AllowedCidrs  *[]string          `json:"allowed_cidrs,omitempty"`
-	AllowedScopes *[]string          `json:"allowed_scopes,omitempty"`
-	Created       time.Time          `json:"created"`
-	Expires       *time.Time         `json:"expires,omitempty"`
-	ID            openapi_types.UUID `json:"id"`
+	// AllowedCidrs The addresses the key may be sent from, as CIDR blocks. An empty list means anywhere, never nowhere, though your organization can have a list of its own on top.
+	AllowedCidrs *[]string `json:"allowed_cidrs,omitempty"`
 
-	// KeyPrefix The leading, non-secret part, so a key is recognizable without storing it.
-	KeyPrefix  string     `json:"key_prefix"`
+	// AllowedScopes What the key may do: `ip.lookup` to look addresses up, `db.download` to download databases. Without either it can do neither.
+	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
+
+	// Created When the key was made.
+	Created time.Time `json:"created"`
+
+	// Expires When the key stops working by itself, or null when it never does.
+	Expires *time.Time `json:"expires,omitempty"`
+
+	// ID The key's ID, which rotating, revoking and revealing it take.
+	ID openapi_types.UUID `json:"id"`
+
+	// KeyPrefix How the key begins, enough to recognize it in a config file and too little to use it.
+	KeyPrefix string `json:"key_prefix"`
+
+	// LastUsedAt When the key was last used, or null when it never was.
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	Name       string     `json:"name"`
 
-	// Retrievable Whether this key's secret can still be read back. False permanently for a key issued before secrets were stored recoverably.
-	Retrievable *bool      `json:"retrievable,omitempty"`
-	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
+	// Name What your organization calls the key.
+	Name string `json:"name"`
+
+	// Retrievable Whether `reveal` can read the secret back. `false` for a revoked key, and for one made before secrets were kept.
+	Retrievable *bool `json:"retrievable,omitempty"`
+
+	// RevokedAt When the key was revoked, or null when it wasn't.
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
 }
 
-// ApikeyList defines model for ApikeyList.
+// ApikeyList An organization's API keys.
 type ApikeyList struct {
+	// Keys Every key, newest first, revoked ones included.
 	Keys []ApikeyDetail `json:"keys"`
-	Rc   string         `json:"rc"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
 }
 
-// Asn The autonomous system that announces the address. Every answer.
-// Each field is present whenever the object is: `asn` is 0 and the rest
-// empty where no announcement covers the address.
+// Asn The network that announces the address: who runs the line or the server, and not where the visitor is. When no network announces it, `asn` is `0` and the rest is empty. On every plan, with `type` from the `starter` tier.
 type Asn struct {
-	// Asn The AS number, 0 when no announcement covers the address.
+	// Asn The network's AS number, or `0` when no network announces the address.
 	//
 	// Example: 9009
 	Asn int `json:"asn"`
 
-	// Country The country the AS's registry assigned it to.
+	// Country Where the network is registered, as a two-letter code. For the address itself, read `location.country`.
 	//
 	// Example: RO
 	Country *string `json:"country,omitempty"`
 
-	// Domain The AS operator's own registrable domain.
+	// Domain The domain of the organization that runs the network.
 	//
 	// Example: m247global.com
 	Domain string `json:"domain"`
 
-	// Name Name of the organization that operates the AS.
+	// Name The organization that runs the network.
 	//
 	// Example: M247 Europe SRL
 	Name string `json:"name"`
 
-	// Prefix The announced BGP prefix that covers the address, the most specific when several do.
+	// Prefix The block the address is announced in, the smallest one when several cover it. People who keep coming back under new addresses often stay inside it.
 	//
 	// Example: 146.70.116.0/24
 	Prefix string `json:"prefix"`
 
-	// RpkiStatus The announcement's RPKI status: valid, invalid or not_found.
+	// RpkiStatus Whether the network is authorized to announce this block, by RPKI: `valid`, `invalid:origin` (another network is authorized), `invalid:length` (only a larger block is) or `not_found` (nobody has said).
 	//
 	// Example: not_found
 	RpkiStatus *string `json:"rpki_status,omitempty"`
 
-	// Type The kind of network the AS runs: isp, hosting, education, government or business. On a paid plan.
+	// Type What kind of network it is: `isp`, `hosting`, `education`, `government` or `business`. That is one word for the whole network, so an internet provider that also rents out servers reads `isp` for both. A rule about servers should read `is_hosting`. From the `starter` tier.
 	//
 	// Example: hosting
 	Type *string `json:"type,omitempty"`
 }
 
-// BatchLookupError Why one entry of a batch was not answered, as the single lookup would have reported it.
+// BatchLookupError Why one address of a batch has no answer, in the words its own lookup would have used.
 type BatchLookupError struct {
-	// Error The same message the single lookup carries for that status.
+	// Error The message that goes with the status, the same as for a single lookup.
 	//
 	// Example: not a valid IP address
 	Error string `json:"error"`
 
-	// Status The HTTP status `GET /{ip}` would have answered for this entry: `400`
-	// for a string that is not an address, `500` when the VPN dataset could
-	// not be consulted.
-	//
+	// Status The HTTP status this address's own lookup would have had: `400` for something that is no address, `429` once the quota is used, and `500` when the lookup failed on our side, which is the one to try again.
 	//
 	// Example: 400
 	Status int `json:"status"`
 }
 
-// BatchLookupRequest defines model for BatchLookupRequest.
+// BatchLookupRequest The addresses to look up and, if you have them, the `User-Agent` headers that came with them.
 type BatchLookupRequest struct {
-	// Ips The addresses to classify, 1 to 1000 per call, counted before
-	// duplicates collapse. Each distinct string is one lookup.
-	//
+	// Ips The addresses, 1 to 1,000 of them, repeats included. Each different one is a lookup.
 	//
 	// Example: ["1.1.1.1","2606:4700:4700::1111"]
 	Ips []string `json:"ips"`
 
-	// UserAgents Each address's `User-Agent`, keyed by the string it is sent as in
-	// `ips`. From the scale tier, that address's answer then carries
-	// `user_agent`, as a single lookup's does. Never kept.
-	//
+	// UserAgents The `User-Agent` header each visitor sent, keyed by the address as you wrote it in `ips`. From the `scale` tier that address's answer judges it, in `user_agent`. It is read for that one answer and never goes into our data.
 	//
 	// Example: {"66.249.66.1":"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}
 	UserAgents *map[string]string `json:"user_agents,omitempty"`
 }
 
-// BatchLookupResponse defines model for BatchLookupResponse.
+// BatchLookupResponse An answer or an error for every different address you sent.
 type BatchLookupResponse struct {
-	// Errors One entry per input string that could not be classified, keyed the
-	// same way. Empty when every entry was answered.
+	// Errors The addresses that got no answer, keyed as you wrote them, each with the reason. `{}` when every address was answered.
 	Errors map[string]BatchLookupError `json:"errors"`
 
-	// Results One answer per input string that was classified, keyed by the string
-	// as you sent it; the `ip` inside is the normalized form. Each value is
-	// exactly what `GET /{ip}` answers for your plan.
+	// Results The answers, keyed by the address as you wrote it. Each is what `GET /{ip}` gives, and the `ip` inside it is the address in its shortest spelling.
 	Results map[string]LookupResponse `json:"results"`
 }
 
-// BitTorrentDetail BitTorrent clients seen on the address over the last 90 days, from our
-// BitTorrent IP database. Every key is present when the object is
-// populated; the object is `{}` when `is_bittorrent` is false.
+// BitTorrentDetail The BitTorrent clients seen at the address over the last 90 days. The object is `{}` when `is_bittorrent` is `false`. From the `scale` tier.
 type BitTorrentDetail struct {
-	// Clients The two-letter codes its clients name themselves by.
+	// Clients The two-letter codes by which the clients name themselves, such as `LT` (libtorrent, in qBittorrent and Deluge) or `UT` (uTorrent). `[]` when none did.
 	//
-	// Example: ["qB","TR"]
+	// Example: ["LT","UT"]
 	Clients *[]string `json:"clients,omitempty"`
 
-	// DaysSeen On how many days.
+	// DaysSeen On how many of the 90 days a client was seen here.
 	//
 	// Example: 37
 	DaysSeen *int `json:"days_seen,omitempty"`
 
-	// FirstSeen The first day a client was seen here.
+	// FirstSeen The first of the 90 days on which a client was seen here.
 	//
 	// Example: 2026-08-21
 	FirstSeen *string `json:"first_seen,omitempty"`
 
-	// IDMatchesIP A client here derived its node ID from the address (BEP 42).
+	// IDMatchesIP Whether a client made its ID out of this very address, as BEP 42 asks. That is good evidence of a real client, even when `verified` is `false`.
 	//
 	// Example: false
 	IDMatchesIP *bool `json:"id_matches_ip,omitempty"`
 
-	// Indexer A DHT indexer rather than people.
+	// Indexer Whether this is a program that maps the BitTorrent network, and not people sharing files.
 	//
 	// Example: false
 	Indexer *bool `json:"indexer,omitempty"`
 
-	// LastReachable The last day one answered, empty when none did.
+	// LastReachable The last day a client here could be reached from outside, as `YYYY-MM-DD`, or an empty string when none could, as behind most home routers.
 	//
 	// Example: 2026-11-14
 	LastReachable *string `json:"last_reachable,omitempty"`
 
-	// LastSeen The last day.
+	// LastSeen The last day a client was seen here.
 	//
 	// Example: 2026-11-15
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// NumPorts Distinct ports over the window.
+	// NumPorts How many different ports clients used here over the 90 days.
 	//
 	// Example: 4
 	NumPorts *int `json:"num_ports,omitempty"`
 
-	// PeakNumPorts The most on one day.
+	// PeakNumPorts The most ports in use on one day: about how many clients shared the address at once. It is high on a VPN or a phone network.
 	//
 	// Example: 2
 	PeakNumPorts *int `json:"peak_num_ports,omitempty"`
 
-	// Verified A client here answered, or two or more reported it at once.
+	// Verified Whether a client was certainly here: one answered, or two or more others reported it at the same time.
 	//
 	// Example: true
 	Verified *bool `json:"verified,omitempty"`
 }
 
-// BotDetail Bot IP's row: whose bot uses the address, the bots it serves or claimed to be, what they do, and how that is known.
+// BotDetail Whose bot works from the address, what it does, and whether it is what it says. The object is `{}` when `is_bot` is `false`. From the `scale` tier.
 type BotDetail struct {
-	// Agents The bots the address serves, as their user agents name them (`Googlebot`, `GPTBot`); for an address that is not verified, the bots it claimed to be. One address can serve several, and `[]` means none is named.
+	// Agents The bots at work here, by the names they use in a `User-Agent`, such as `Googlebot` or `GPTBot`. For an unverified address, these are the names it claimed. `[]` when there are none.
 	Agents *[]string `json:"agents,omitempty"`
 
-	// Categories What those bots do: `search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `ai_agent`, `seo`, `ads`, `preview`, `feed`, `monitoring`, `archiver`, `scanner`, `link_security`, `webhook` or `other`; `[]` where unknown.
+	// Categories What the bots here do, so that you can let search engines in and keep AI training out: `search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `ai_agent`, `seo`, `ads`, `preview`, `feed`, `monitoring`, `archiver`, `scanner`, `link_security`, `webhook` or `other`. `[]` when that isn't known.
 	Categories *[]string `json:"categories,omitempty"`
 
-	// Confidence `high`, `medium` or `low`: how sure we are the address is what the row says.
+	// Confidence How sure we are of what this object says: `high`, or `medium` where we are less sure.
 	Confidence *string `json:"confidence,omitempty"`
 
-	// FirstSeen The first day the address was seen as such.
+	// FirstSeen The first day we knew the address as a bot's.
 	FirstSeen *string `json:"first_seen,omitempty"`
 
-	// Identity `verified` (the operator vouches for the address), `declared` (it names itself a bot that cannot be verified), `spoofed` (it claimed a bot whose operator vouches for other addresses) or `undeclared` (it hides as a browser and behaves as automation).
+	// Identity How far to believe that the bot is what it says. `verified`: its operator vouches for the address. `declared`: it says it is a bot, and nobody can check. `spoofed`: it used the name of a bot whose operator vouches for other addresses. `undeclared`: it passes for a browser, or gives no name, and behaves like a program.
 	Identity *string `json:"identity,omitempty"`
 
-	// LastSeen The last day it was.
+	// LastSeen The last day we knew the address as a bot's.
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// Provider The bot operator's ID; for an address that is not verified, the operator its claim named. Empty where no operator is known.
+	// Provider The ID of the company that runs the bot. For an unverified address it is the company the bot claims to be from, so test `verified` before you trust it. It is empty when nobody is known.
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName That operator's name, empty where no operator is known.
+	// ProviderName The name of the company in `provider`, to show to people. It is empty when `provider` is, or when our catalog has no name for the ID.
 	ProviderName *string `json:"provider_name,omitempty"`
 
-	// Verified Whether the operator vouches for the address, so the bots in `agents` really are its.
+	// Verified Whether the company that runs the bot vouches for this address. It is the field to test before you let a crawler past your other rules.
 	Verified *bool `json:"verified,omitempty"`
 
-	// VerifiedBy How a verified address verified: `list` (the operator publishes it), `rdns` (its reverse DNS name ends in a suffix the operator documents and resolves back) or `owner` (the operator's own space, seen claiming its bot); empty when not verified.
+	// VerifiedBy How a verified address was checked. `list`: its operator publishes it. `rdns`: its reverse DNS name is one the operator documents, and leads back to the address. `owner`: it is in the operator's own address space. It is empty for any other address.
 	VerifiedBy *string `json:"verified_by,omitempty"`
 }
 
-// CarrierDetail The mobile network whose space the address is, from our Carrier IP
-// database. Every key is present when the object is populated; the object
-// is `{}` when `is_carrier` is false.
+// CarrierDetail The phone network the address belongs to. The object is `{}` when `is_carrier` is `false`. From the `scale` tier.
 type CarrierDetail struct {
-	// Confidence `high`, `medium` or `low`.
+	// Confidence How sure we are that the address is the phone network's: `high`, or `medium` where we are less sure.
 	//
 	// Example: high
 	Confidence *string `json:"confidence,omitempty"`
 
-	// Country ISO 3166 country code.
+	// Country The phone network's country, as a two-letter ISO 3166 code.
 	//
 	// Example: US
 	Country *string `json:"country,omitempty"`
 
-	// Mcc Its mobile country code.
+	// Mcc The phone network's mobile country code, such as `310` for the United States.
 	//
 	// Example: 310
 	Mcc *string `json:"mcc,omitempty"`
 
-	// Mnc Its mobile network code.
+	// Mnc The phone network's mobile network code, which names the network together with `mcc`. Keep it as text, since a leading zero is part of it.
 	//
 	// Example: 260
 	Mnc *string `json:"mnc,omitempty"`
 
-	// Name The mobile carrier.
+	// Name The phone network's name.
 	//
 	// Example: T-Mobile US
 	Name *string `json:"name,omitempty"`
 }
 
-// ClassDetail The shared detail shape for the hosting, relay, tor and cdn datasets.
-// Every key is present when the object is populated; the object is `{}`
-// when its flag is false.
+// ClassDetail Whose address it is, for `is_hosting`, `is_relay` and `is_cdn`, and for `is_tor` when the node was last seen. The object is `{}` when its flag is `false`, and otherwise has all four fields, even one with nothing in it. `relay` and `tor` come on every plan, `hosting` and `cdn` from the `scale` tier.
 type ClassDetail struct {
-	// Confidence How strongly the classification is supported.
+	// Confidence How sure we are of the flag: `high`, or `medium` where we are less sure.
 	//
 	// Example: high
 	Confidence *string `json:"confidence,omitempty"`
 
-	// LastSeen The most recent date this address was observed in this dataset.
+	// LastSeen The last day the address was seen to be what the flag says.
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// Provider The provider's ID, or an empty string where the dataset has none.
+	// Provider The ID of the company or service, the one to compare in code. It is empty when we can't say whose the address is, and always for a Tor node.
 	//
 	// Example: m247
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName The name the provider catalog gives the provider; an empty string where the
-	// catalog names none or the dataset has no provider.
-	//
+	// ProviderName The company's or service's name, to show to people. It is empty when `provider` is, or when our catalog has no name for the ID.
 	//
 	// Example: M247
 	ProviderName *string `json:"provider_name,omitempty"`
 }
 
-// ClientRegistration defines model for ClientRegistration.
+// ClientRegistration The app as it was registered.
 type ClientRegistration struct {
+	// ClientID The app's ID, to send with every request. The whole registration is inside it, so leave room for up to 2,048 characters and never cut it.
 	ClientID string `json:"client_id"`
 
-	// ClientIDIssuedAt Unix seconds. 64-bit, since 32 bits run out on 2038-01-19.
+	// ClientIDIssuedAt When it was registered, in Unix seconds. Read it as 64 bits, since 32 run out in 2038.
 	ClientIDIssuedAt int64 `json:"client_id_issued_at"`
 
-	// ClientName As the person will see it.
+	// ClientName The app's name as we took it, which may not be the one you sent.
 	ClientName string `json:"client_name"`
 
 	// GrantTypes `authorization_code` and `refresh_token`.
-	GrantTypes    *[]string `json:"grant_types,omitempty"`
-	RedirectUris  []string  `json:"redirect_uris"`
+	GrantTypes *[]string `json:"grant_types,omitempty"`
+
+	// RedirectUris Where the answers may go.
+	RedirectUris []string `json:"redirect_uris"`
+
+	// ResponseTypes `code`.
 	ResponseTypes *[]string `json:"response_types,omitempty"`
 
-	// Scope The most this client may be granted: `apikeys.use`.
+	// Scope The most the app can be granted: `apikeys.use`.
 	Scope *string `json:"scope,omitempty"`
 
 	// TokenEndpointAuthMethod Always `none`.
 	TokenEndpointAuthMethod string `json:"token_endpoint_auth_method"`
 }
 
-// ClientRegistrationRequest defines model for ClientRegistrationRequest.
+// ClientRegistrationRequest An app's metadata, as RFC 7591 names it. Anything that isn't listed here is ignored.
 type ClientRegistrationRequest struct {
-	// ClientName Shown to the person as your client's own claim, marked unverified, beside where its redirect goes.
+	// ClientName What the person is told the app is called. It is shown as your own claim, marked unverified, beside the host the answer goes to.
 	ClientName *string `json:"client_name,omitempty"`
 
-	// GrantTypes Must include `authorization_code` when given.
+	// GrantTypes When you send it, `authorization_code` has to be in it.
 	GrantTypes *[]string `json:"grant_types,omitempty"`
 
-	// RedirectUris One to ten, each matched exactly, apart from a loopback one's port.
+	// RedirectUris Where the answers may go: one to ten addresses. A sign-in has to name one of them letter for letter, except for the port of a loopback address.
 	RedirectUris []string `json:"redirect_uris"`
 
-	// ResponseTypes Must include `code` when given.
+	// ResponseTypes When you send it, `code` has to be in it.
 	ResponseTypes *[]string `json:"response_types,omitempty"`
 
-	// TokenEndpointAuthMethod Read as `none`, whatever is sent.
+	// TokenEndpointAuthMethod Taken as `none`, whatever you send.
 	TokenEndpointAuthMethod *string `json:"token_endpoint_auth_method,omitempty"`
 }
 
-// Company Who uses the address, from our IP Company database. On a paid plan. Every
-// key is present whenever the object is: empty strings where no record
-// covers the address.
+// Company Who uses the address, often a customer of the network in `asn`. The fields are empty when we have no record. On the `max` tier.
 type Company struct {
-	// Country ISO 3166 country code.
+	// Country Where the organization is registered, as a two-letter ISO 3166 code.
 	//
 	// Example: AT
 	Country *string `json:"country,omitempty"`
 
-	// Domain Their domain.
+	// Domain The organization's own domain.
 	//
 	// Example: m247.ro
 	Domain string `json:"domain"`
 
-	// Name Who uses the address.
+	// Name The organization's name.
 	//
 	// Example: M247 LTD Vienna Infrastructure
 	Name string `json:"name"`
 
-	// Type What kind of organization: hosting, isp, business, education or government.
+	// Type What kind of organization it is: `isp`, `hosting`, `business`, `education` or `government`.
 	//
 	// Example: hosting
 	Type *string `json:"type,omitempty"`
 }
 
-// Database One database FAMILY, with your organization's license beside it. A license covers
-// the family, while a download names a specific version, so the IDs you
-// pass to the download and checksum endpoints come from `versions`.
+// Database A family of databases, and your organization's license for it. The license is for the whole family, while a download asks for one version of it, by its `id` in `versions`.
 type Database struct {
-	// Base The database family, e.g. `vpn_ip`. What the license is held against.
+	// Base The family's ID. A license is held for this one, so it covers a new version of the family from the day it comes out.
 	//
 	// Example: vpn_ip
 	Base string `json:"base"`
 
-	// Expires A hard stop. Null when the license has no end date, which is the normal case for a rolling agreement, and when there is no license. A rolling license reports its turnover date in renews_at instead.
+	// Expires When the license ends and downloads stop. Null when no end is set, as for an agreement that renews itself (`renews_at` says when), and when you have none.
 	Expires *time.Time `json:"expires"`
 
-	// InTerm False when the license has lapsed; downloads are refused.
+	// InTerm Whether you can download it now. `false` before the license starts, once it has ended, and when you have none.
 	InTerm bool `json:"in_term"`
 
-	// LicenseType What a license permits you to do with the data. Null for a family
-	// you hold no license for, which is every one with standing
-	// `unlicensed`.
+	// LicenseType What your agreement lets you do with the data: `evaluation` to try it out, `standard` to use it inside your organization, and `redistribute` to pass it on in a product of your own. Null when you have no license.
 	LicenseType *DatabaseLicenseType `json:"license_type"`
 
-	// Name Example: VPN IP
+	// Name The family's name, as the docs and the console write it.
+	//
+	// Example: VPN IP
 	Name string `json:"name"`
 
-	// NoticeDueAt The last day notice of non-renewal can be given for the term ending at renews_at. Null whenever renews_at is, and when the agreement records no notice period.
+	// NoticeDueAt The last day to tell us that you won't renew the term that ends at `renews_at`. Null when `renews_at` is, and when your agreement asks for no notice.
 	NoticeDueAt *time.Time `json:"notice_due_at"`
 
-	// Open An Open database: free under CC BY-SA 4.0 (credit VPNDetection,
-	// https://vpndetection.io, and share what you build from it under the
-	// same license). Every organization holds a `standard` license to it
-	// from the start, which `standing` and `license_type` report like any
-	// other.
+	// Open Whether it is an Open database, free under CC BY-SA 4.0: credit VPNDetection with a link to https://vpndetection.io, and share what you build from it under the same license. Every organization has a `standard` license for these from the start.
 	Open bool `json:"open"`
 
-	// RenewsAt When a rolling license next renews. Null when the license has no defined term, when expires sets a hard stop instead, and when there is no license.
+	// RenewsAt When an agreement that renews itself starts its next term. Null when it has no set term, when `expires` ends it instead, and when you have no license.
 	RenewsAt *time.Time `json:"renews_at"`
 
-	// Standing Where your license for a database family stands today. `licensed` is a
-	// live grant, `expired` one whose term has ended, and `unlicensed` a
-	// database published but never bought.
-	Standing Standing   `json:"standing"`
-	Starts   *time.Time `json:"starts"`
-	Summary  string     `json:"summary"`
+	// Standing How your organization stands with a database. `licensed`: download it. `expired`: its license has ended, or starts on a day still to come, which `starts` says. `unlicensed`: there is no license, so ask us for one.
+	Standing Standing `json:"standing"`
 
-	// Versions Every published version of this family. The `id` here is what the
-	// download and checksum endpoints take.
+	// Starts When the license starts, or null when you have none.
+	Starts *time.Time `json:"starts"`
+
+	// Summary What the family holds, in a sentence.
+	Summary string `json:"summary"`
+
+	// Versions Every version of the family that is out, the oldest first. Its `id` is what the other database calls take.
 	Versions []DatabaseVersion `json:"versions"`
 }
 
-// DatabaseLicenseType What a license permits you to do with the data. Null for a family
-// you hold no license for, which is every one with standing
-// `unlicensed`.
+// DatabaseLicenseType What your agreement lets you do with the data: `evaluation` to try it out, `standard` to use it inside your organization, and `redistribute` to pass it on in a product of your own. Null when you have no license.
 type DatabaseLicenseType string
 
-// DatabaseFormat A file format a database version is published in.
+// DatabaseFormat `csvgz` is a gzipped CSV. `mmdb` is a file that any MMDB reader can look an address up in, without loading the whole of it.
 type DatabaseFormat string
 
-// DatabaseFormatSize defines model for DatabaseFormatSize.
+// DatabaseFormatSize One format of a database, and how big its file is.
 type DatabaseFormatSize struct {
-	// Bytes Size of the published file, or null when it has not been published
-	// yet. int64 because it is not hypothetical: resproxy_ip_14d's MMDB is
-	// 4.58 GB, so a 32-bit field cannot carry the catalog and `list`
-	// throws for every caller rather than for that one entry.
+	// Bytes The size of the file in bytes, or null while no build of it is out. It needs a 64-bit number, since a file can grow past what 32 bits hold.
 	Bytes *int64 `json:"bytes"`
 
-	// Format A file format a database version is published in.
+	// Format `csvgz` is a gzipped CSV. `mmdb` is a file that any MMDB reader can look an address up in, without loading the whole of it.
 	Format DatabaseFormat `json:"format"`
 }
 
-// DatabaseMetadata defines model for DatabaseMetadata.
+// DatabaseMetadata What is in the build you would download now.
 type DatabaseMetadata struct {
-	// Entries Row count in the current build
-	Entries int    `json:"entries"`
-	ID      string `json:"id"`
+	// Entries How many rows the build has.
+	Entries int `json:"entries"`
 
-	// Sample A few real rows, keyed by format
+	// ID The database's ID.
+	ID string `json:"id"`
+
+	// Sample A few real rows of each format, keyed by `csvgz` and `mmdb`.
 	Sample *map[string][]map[string]interface{} `json:"sample,omitempty"`
 
-	// SampleEntries Row count in the evaluation sample
+	// SampleEntries How many rows the free sample has.
 	SampleEntries *int `json:"sample_entries,omitempty"`
 
-	// SampleSize Bytes per format of the evaluation sample, where one is published
+	// SampleSize The size of each file of the free sample in bytes, keyed by `csvgz` and `mmdb`, for a database that has one.
 	SampleSize *map[string]int64 `json:"sample_size,omitempty"`
 
-	// Schema Columns, keyed by format
+	// Schema The columns of each format, keyed by `csvgz` and `mmdb`.
 	Schema map[string][]DatabaseMetadataColumn `json:"schema"`
 
-	// Size Bytes per format
+	// Size The size of each format's file in bytes, keyed by `csvgz` and `mmdb`.
 	Size *map[string]int64 `json:"size,omitempty"`
 
-	// UpdateFreq How often a new build is published
-	UpdateFreq *string            `json:"update_freq,omitempty"`
-	Updated    openapi_types.Date `json:"updated"`
+	// UpdateFreq How often a new build comes out, such as `daily`.
+	UpdateFreq *string `json:"update_freq,omitempty"`
+
+	// Updated The day the build was made.
+	Updated openapi_types.Date `json:"updated"`
 }
 
-// DatabaseMetadataColumn defines model for DatabaseMetadataColumn.
+// DatabaseMetadataColumn One column of the file.
 type DatabaseMetadataColumn struct {
+	// Description What the column means.
 	Description *string `json:"description,omitempty"`
-	Name        string  `json:"name"`
-	Type        string  `json:"type"`
+
+	// Name The column's name, as in the CSV's header or the MMDB's records.
+	Name string `json:"name"`
+
+	// Type What the column holds, such as `ipaddress`, `string`, `integer`, `date` or `boolean`.
+	Type string `json:"type"`
 }
 
-// DatabaseVersion defines model for DatabaseVersion.
+// DatabaseVersion One version of a database, which is the thing you download.
 type DatabaseVersion struct {
+	// Formats The formats it is built in, each with the size of its file.
 	Formats []DatabaseFormatSize `json:"formats"`
 
-	// ID The versioned database ID, e.g. `vpn_ip_v1`. Pass this to download.
+	// ID The ID to ask for it by, in a download, its metadata or its checksums.
 	//
 	// Example: vpn_ip_v1
 	ID string `json:"id"`
 
-	// SampleFormats The formats an evaluation sample is published in, if any.
+	// SampleFormats The formats its free sample comes in, which the console has. Empty when there is no sample.
 	SampleFormats *[]DatabaseFormat `json:"sample_formats,omitempty"`
-	Summary       *string           `json:"summary,omitempty"`
 
-	// Version Example: 1
+	// Summary What this version holds, in a sentence.
+	Summary *string `json:"summary,omitempty"`
+
+	// Version The version's number within its family.
+	//
+	// Example: 1
 	Version int `json:"version"`
 }
 
-// DBChecksums The published digests for one database file.
+// DBChecksums The digests of one file, in lowercase hexadecimal. One is enough to check a copy, and `sha256` is the one most tools know.
 type DBChecksums struct {
 	Md5    string `json:"md5"`
 	Sha1   string `json:"sha1"`
@@ -819,1077 +853,996 @@ type DBChecksums struct {
 	Sha512 string `json:"sha512"`
 }
 
-// DeviceAuthorization defines model for DeviceAuthorization.
+// DeviceAuthorization A device sign-in that waits for a person to answer.
 type DeviceAuthorization struct {
-	// DeviceCode Yours. Poll with it; never show it to anyone.
+	// DeviceCode The program's code. Send it to `/oauth/token`, and show it to nobody.
 	DeviceCode string `json:"device_code"`
 
-	// ExpiresIn Seconds until both codes expire.
+	// ExpiresIn How many seconds the two codes last.
 	ExpiresIn int `json:"expires_in"`
 
-	// Interval Seconds between polls.
+	// Interval How many seconds to wait between two tries.
 	Interval int `json:"interval"`
 
-	// UserCode Short and typable. This is what the person confirms.
-	UserCode        string `json:"user_code"`
+	// UserCode The person's code, short enough to type. They check it against the one on the page.
+	UserCode string `json:"user_code"`
+
+	// VerificationURI The page to send the person to.
 	VerificationURI string `json:"verification_uri"`
 
-	// VerificationURIComplete The same page with the code already filled in.
+	// VerificationURIComplete The page to send the person to, with the code filled in, for a browser you can open yourself.
 	VerificationURIComplete *string `json:"verification_uri_complete,omitempty"`
 }
 
-// DeviceAuthorizationRequest defines model for DeviceAuthorizationRequest.
+// DeviceAuthorizationRequest What starts a device sign-in.
 type DeviceAuthorizationRequest struct {
+	// ClientID The ID your client was registered under.
 	ClientID string `json:"client_id"`
 
-	// Resource RFC 8707: what the token is for.
+	// Resource What the token is for (RFC 8707).
 	Resource *string `json:"resource,omitempty"`
 
-	// Scope Space-delimited. Anything your client is not registered for is dropped rather than refused.
+	// Scope What you ask for, separated by spaces. What your client may not have is dropped, and is no error.
 	Scope *string `json:"scope,omitempty"`
 }
 
-// DNSResolverDetail The open DNS resolver that answered on the address, from our DNS
-// Resolver IP database. Every key is present when the object is populated;
-// the object is `{}` when `is_dns_resolver` is false.
+// DNSResolverDetail What the DNS server at the address answered. The object is `{}` when `is_dns_resolver` is `false`. From the `scale` tier.
 type DNSResolverDetail struct {
-	// AnswerCorrect Its answer was right.
+	// AnswerCorrect Whether the server resolved a name for a stranger, and got it right. `true` is a working open resolver.
 	//
 	// Example: true
 	AnswerCorrect *bool `json:"answer_correct,omitempty"`
 
-	// FirstSeen The first day it answered.
+	// FirstSeen The first day the server answered, within the last 90.
 	//
-	// Example: 2026-08-04
+	// Example: 2026-08-24
 	FirstSeen *string `json:"first_seen,omitempty"`
 
-	// LastSeen The last day it did.
+	// LastSeen The last day the server answered.
 	//
 	// Example: 2026-11-15
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// Port The port it answered on.
+	// Port The port the DNS server answered on, which is always `53`.
 	//
 	// Example: 53
 	Port *int `json:"port,omitempty"`
 
-	// Rcode Its answer's response code.
+	// Rcode The code of the server's answer, as a number: `0` for no error, `3` for no such name, `5` for refused.
 	//
 	// Example: 0
 	Rcode *int `json:"rcode,omitempty"`
 
-	// RecursionAvailable It offered recursion.
+	// RecursionAvailable Whether the server offers to resolve names for others. It can offer and still refuse: see `rcode`.
 	//
 	// Example: true
 	RecursionAvailable *bool `json:"recursion_available,omitempty"`
 }
 
-// Download One download ATTEMPT, refusals included - a denial is what answers "it
-// stopped working", so they are listed rather than dropped.
+// Download One attempt to fetch a file, whether it worked or not, since the ones that didn't are what explains a job that stopped.
 type Download struct {
-	// ApikeyID The key that made the request. Null when the org acted through the
-	// console rather than through a key.
+	// ApikeyID The ID of the key that asked. Null for a download from the console, and for a file we delivered to your storage.
 	ApikeyID *string `json:"apikey_id"`
 
-	// Bytes Object size at redirect time, NOT bytes delivered: the transfer is a
-	// presigned redirect straight to object storage, so we never observe it.
-	// int64 for the same reason as DatabaseFormatSize.bytes - it is the
-	// size of the same object.
-	Bytes      *int64    `json:"bytes"`
-	ClientIP   *string   `json:"client_ip"`
-	Created    time.Time `json:"created"`
-	DatasetID  string    `json:"dataset_id"`
-	Format     string    `json:"format"`
-	HTTPStatus *int      `json:"http_status"`
+	// Bytes The size of the file in bytes, or null when there was none to give. A download is a link that we hand out, so this doesn't prove that the file arrived. It needs a 64-bit number, as in the list.
+	Bytes *int64 `json:"bytes"`
 
-	// Open A download of an Open database.
-	Open    bool            `json:"open"`
+	// ClientIP The address the request came from, or null when there was no request, as for a delivery.
+	ClientIP *string `json:"client_ip"`
+
+	// Created When the file was asked for, or delivered.
+	Created time.Time `json:"created"`
+
+	// DatasetID The database asked for, as the request had it.
+	DatasetID string `json:"dataset_id"`
+
+	// Format The format asked for. For a firewall's list it is `feed:` and the name of the file, such as `feed:tor-v4.txt`.
+	Format string `json:"format"`
+
+	// HTTPStatus The status the request got: `302` for a download that worked, and `200` for a firewall's list. Null for a file we delivered to your storage.
+	HTTPStatus *int `json:"http_status"`
+
+	// Open `true` when you downloaded an Open database. For a sample of one, or one that we delivered to your storage, it is `false` all the same.
+	Open bool `json:"open"`
+
+	// Outcome How it ended. `ok`: you were sent to the file, or it was sent to you. `denied`: you have no license, or one that doesn't cover that build. `expired`: a license that had ended or not started. `unknown`: no such database, format or build name. `unavailable`: there was no such build to give. `unauthorized`: the key was refused, which this list never shows.
 	Outcome DownloadOutcome `json:"outcome"`
 
-	// Sample The evaluation sample rather than the database itself.
-	Sample    bool    `json:"sample"`
+	// Sample Whether it was the free sample and not the database itself.
+	Sample bool `json:"sample"`
+
+	// UserAgent The `User-Agent` the request sent, which tells your firewall from your nightly job. Null when it sent none.
 	UserAgent *string `json:"user_agent"`
 }
 
-// DownloadOutcome defines model for Download.Outcome.
+// DownloadOutcome How it ended. `ok`: you were sent to the file, or it was sent to you. `denied`: you have no license, or one that doesn't cover that build. `expired`: a license that had ended or not started. `unknown`: no such database, format or build name. `unavailable`: there was no such build to give. `unauthorized`: the key was refused, which this list never shows.
 type DownloadOutcome string
 
-// Entitlement defines model for Entitlement.
+// Entitlement What is behind an API key: its organization, its plan, and how much of the quota is used.
 type Entitlement struct {
-	// Apikey The credential itself. The key is never echoed - only its ID, which is
-	// what the console shows and what you can act on.
+	// Apikey The key you asked with. Its value isn't repeated here: `id` is what tells one key from another.
 	Apikey EntitlementApikey `json:"apikey"`
 
-	// OrgID The organization the key belongs to.
+	// OrgID The ID of the organization the key belongs to.
 	OrgID openapi_types.UUID `json:"org_id"`
-	Plan  EntitlementPlan    `json:"plan"`
-	Usage EntitlementUsage   `json:"usage"`
+
+	// Plan The plan your organization is on.
+	Plan EntitlementPlan `json:"plan"`
+
+	// Usage How much of the quota is used. All of your organization's keys share one quota, so this is what they used together.
+	Usage EntitlementUsage `json:"usage"`
 }
 
-// EntitlementApikey The credential itself. The key is never echoed - only its ID, which is
-// what the console shows and what you can act on.
+// EntitlementApikey The key you asked with. Its value isn't repeated here: `id` is what tells one key from another.
 type EntitlementApikey struct {
-	// AllowedCidrs The source addresses this key may be used from. EMPTY means
-	// unrestricted, never "deny all".
+	// AllowedCidrs The addresses the key may be sent from, as CIDR blocks, with your organization's own list already applied. An empty list means anywhere, never nowhere.
 	AllowedCidrs []string `json:"allowed_cidrs"`
 
-	// Expires Null for a key with no end date, which is the normal case.
-	Expires *time.Time         `json:"expires"`
-	ID      openapi_types.UUID `json:"id"`
+	// Expires When the key stops working, or null for one with no expiry date, as most are.
+	Expires *time.Time `json:"expires"`
+
+	// ID The key's ID, the one that `GET /api/v1/iam/apikeys` lists it under.
+	ID openapi_types.UUID `json:"id"`
 }
 
-// EntitlementError defines model for EntitlementError.
+// EntitlementError What every answer but a `200` looks like.
 type EntitlementError struct {
+	// Error What went wrong, in words for your log.
 	Error string `json:"error"`
 }
 
-// EntitlementPlan defines model for EntitlementPlan.
+// EntitlementPlan The plan your organization is on.
 type EntitlementPlan struct {
-	// Key The plan the organization is on, as an identifier that is never
-	// renamed or reused: `free` for the free plan, or a paid plan's key.
-	// Compare against it and show `name`. A paid plan is a key per
-	// quota, every quota's key carrying its plan's `name`.
-	//
+	// Key The plan's own ID, and `free` for the free plan. It never changes and is never used again for another plan, so this is the one to compare in code. A plan that is sold at several quotas has a key for each, under one `name`.
 	//
 	// Example: starter_4
 	Key string `json:"key"`
 
-	// Name The plan's name, as the site and console show it: `Free` for
-	// the free plan. Show this rather than a name built from `key`: a
-	// plan's name can change, and its key never does.
-	//
+	// Name The plan's name, as the site and the console write it, to show to people. It can change, where `key` never does.
 	//
 	// Example: Starter
 	Name string `json:"name"`
 
-	// Tier The field tier, which decides how much of a lookup answer comes
-	// back; `free` is the free plan's. This list never gains a value: a
-	// new plan reports one of these. What each tier includes is documented
-	// on the lookup endpoint rather than repeated here, so there is one
-	// place it can be wrong.
+	// Tier Which fields your lookups are answered with. These four are all there will be, so a plan that comes out later has one of them. Every field by plan: https://docs.vpndetection.io/api#what-each-plan-answers
 	Tier EntitlementPlanTier `json:"tier"`
 }
 
-// EntitlementPlanTier The field tier, which decides how much of a lookup answer comes
-// back; `free` is the free plan's. This list never gains a value: a
-// new plan reports one of these. What each tier includes is documented
-// on the lookup endpoint rather than repeated here, so there is one
-// place it can be wrong.
+// EntitlementPlanTier Which fields your lookups are answered with. These four are all there will be, so a plan that comes out later has one of them. Every field by plan: https://docs.vpndetection.io/api#what-each-plan-answers
 type EntitlementPlanTier string
 
-// EntitlementUsage defines model for EntitlementUsage.
+// EntitlementUsage How much of the quota is used. All of your organization's keys share one quota, so this is what they used together.
 type EntitlementUsage struct {
-	// HardLimit Where the plan's answers stop: past it, a key is refused with a
-	// `429` without `Retry-After`, uncharged, until the window ends or
-	// the cap is raised. On the free plan it is the quota. NULL means
-	// never, which is the
-	// normal state of a paid plan with no overage cap and is not the same as zero.
-	// Above the quota and below this, requests are served and billed as
-	// overage.
+	// HardLimit The count at which lookups stop: from there on each one is a `429` without `Retry-After`, uncounted. This is the quota itself, or with overage on, the quota and as much more as your overage cap pays for. Null means that nothing stops them, since overage is on without a cap.
 	HardLimit *int64 `json:"hard_limit"`
 
-	// Quota What the plan includes. Zero on a plan that includes none.
+	// Quota How many lookups the plan includes, or `0` for a plan that includes none.
 	Quota int64 `json:"quota"`
 
-	// Requests Requests counted in the current window. The same number the lookup
-	// API gates on, and it can lag by a few seconds.
+	// Requests The lookups counted since `window_start`, whichever key made them. It can run a few seconds behind.
 	Requests int64 `json:"requests"`
 
-	// WindowEnd When the quota next resets.
+	// WindowEnd When the quota resets, and the count starts again from zero.
 	WindowEnd time.Time `json:"window_end"`
 
-	// WindowStart When the current quota's window began.
+	// WindowStart When the count in `requests` began.
 	WindowStart time.Time `json:"window_start"`
 }
 
-// Error defines model for Error.
+// Error What every refusal by a database endpoint looks like: a code, with no words around it.
 type Error struct {
+	// Rc What went wrong, as a code to branch on, such as `NOT_LICENSED`.
 	Rc string `json:"rc"`
 }
 
-// Identity defines model for Identity.
+// Identity Who is behind a token, and what it may do.
 type Identity struct {
-	// Credential The kind of credential that made the call.
+	// Credential What the call was made with.
 	Credential *AccountCredential `json:"credential,omitempty"`
-	Org        AccountOrgRef      `json:"org"`
-	Rc         string             `json:"rc"`
 
-	// Scopes What this credential may do right now.
-	Scopes []string    `json:"scopes"`
-	User   AccountUser `json:"user"`
+	// Org An organization, by its ID alone.
+	Org AccountOrgRef `json:"org"`
+
+	// Rc `SUCCESS`, or a code for what went wrong.
+	Rc string `json:"rc"`
+
+	// Scopes What the token may do right now. It is worked out on every request, from what the person approved and what their role still allows.
+	Scopes []string `json:"scopes"`
+
+	// User The person a token acts for.
+	User AccountUser `json:"user"`
 }
 
-// IspproxyDetail The address in ISP Proxy IP: a proxy server in a datacenter, on address space an
-// internet service provider registers or announces, listed at least once in the
-// last 90 days. Its flag turns false 90 days after the last day it was listed. Every
-// key is present when the object is populated; the object is `{}` when its flag is
-// false.
+// IspproxyDetail Which service sells the address as an ISP proxy, and how sure we are of it. The server is in a datacenter while its addresses are an internet provider's, so a look at the network alone takes it for a home. The object is `{}` when `is_ispproxy` is `false`, which it becomes 90 days after `last_seen`. On the `max` tier.
 type IspproxyDetail struct {
-	// Confidence How sure we are that the address is an ISP proxy: `high` where we're sure,
-	// `medium` where it likely is, and `low` where it may be, on evidence too weak to
-	// block it on alone.
-	//
+	// Confidence How sure we are that this is an ISP proxy: `high` is sure, and `medium` is likely. `low` is a maybe, too weak to refuse anybody on by itself.
 	//
 	// Example: high
 	Confidence *IspproxyDetailConfidence `json:"confidence,omitempty"`
 
-	// FirstSeen The first day the address was listed as an ISP proxy, kept while it stays listed.
+	// FirstSeen The day the address was first listed as an ISP proxy. It stays the same for as long as the address is listed.
 	//
 	// Example: 2026-12-03
 	FirstSeen *openapi_types.Date `json:"first_seen,omitempty"`
 
-	// LastSeen The last day the address was listed as an ISP proxy, earlier than the newest
-	// day once it is no longer listed.
-	//
+	// LastSeen The last day the address was listed as an ISP proxy. When that is some days back, it isn't listed anymore.
 	//
 	// Example: 2026-12-03
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// Provider The proxy network's ID, or an empty string where unattributed, and the likely one below `high` confidence.
+	// Provider The proxy service's ID. Below `high` confidence it is our best guess, and it is empty when we have none.
 	//
 	// Example: brightdata
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName The name the provider catalog gives the proxy network; an empty string where
-	// the catalog names none or the address is unattributed.
-	//
+	// ProviderName The service's name, to show to people. It is empty when `provider` is, or when our catalog has no name for the ID.
 	//
 	// Example: Bright Data
 	ProviderName *string `json:"provider_name,omitempty"`
 }
 
-// IspproxyDetailConfidence How sure we are that the address is an ISP proxy: `high` where we're sure,
-// `medium` where it likely is, and `low` where it may be, on evidence too weak to
-// block it on alone.
+// IspproxyDetailConfidence How sure we are that this is an ISP proxy: `high` is sure, and `medium` is likely. `low` is a maybe, too weak to refuse anybody on by itself.
 //
 // Example: high
 type IspproxyDetailConfidence string
 
-// Location Where the address is: the fields of our IP Country database on every
-// answer, and our IP Geolocation database's finer
-// ones on a paid plan. Each field your plan includes is present whenever
-// the object is, so an address in no country, or a private one, answers
-// empty strings and zeros.
+// Location Where the address is, which isn't always where the person is: behind a VPN it is the server's place, and behind a company gateway the gateway's. The country comes on every plan, and the region, city and coordinates from the `starter` tier. When we can't place an address, the fields are there and empty, or `0`.
 type Location struct {
-	// AccuracyRadius Radius in km holding the true location with 67% confidence; 20000 for an address announced everywhere, as an anycast one is. On a paid plan.
+	// AccuracyRadius How far off the place can be, in kilometers: two times in three, the true one is within this distance. `20000` is anywhere on Earth, as for an anycast address. From the `starter` tier.
 	//
 	// Example: 10
 	AccuracyRadius *int `json:"accuracy_radius,omitempty"`
 
-	// City City. On a paid plan.
+	// City The city. When all we know is the region or the country, it is the likeliest city there, so read `accuracy_radius` before you rely on it. From the `starter` tier.
 	//
 	// Example: Vienna
 	City *string `json:"city,omitempty"`
 
-	// Continent Continent code: AF, AN (Antarctica), AS, EU, NA, OC or SA.
+	// Continent The continent's code: `AF`, `AN` (Antarctica), `AS`, `EU`, `NA`, `OC` or `SA`.
 	//
 	// Example: EU
 	Continent string `json:"continent"`
 
-	// ContinentName Continent name.
+	// ContinentName The continent's name, in English.
 	//
 	// Example: Europe
 	ContinentName string `json:"continent_name"`
 
-	// Country ISO 3166-1 alpha-2 country code.
+	// Country The country, as a two-letter ISO 3166-1 code. If you serve only some countries, decide what an empty one gets: it means that we don't know.
 	//
 	// Example: AT
 	Country string `json:"country"`
 
-	// CountryName Country name.
+	// CountryName The country's name, in English.
 	//
 	// Example: Austria
 	CountryName string `json:"country_name"`
 
-	// CurrencyCode ISO 4217 code of the country's currency, where there is one.
+	// CurrencyCode The country's currency, as an ISO 4217 code. This is the one to compare, since many countries call theirs a dollar.
 	//
 	// Example: EUR
 	CurrencyCode string `json:"currency_code"`
 
-	// CurrencyName Name of the country's currency, where there is one.
+	// CurrencyName The currency's name without its country, so Canada's and Singapore's are both `Dollar`.
 	//
 	// Example: Euro
 	CurrencyName string `json:"currency_name"`
 
-	// CurrencySymbol Symbol of the country's currency, where known.
+	// CurrencySymbol The currency's symbol, or its code for one that we have no symbol for.
 	//
 	// Example: €
 	CurrencySymbol string `json:"currency_symbol"`
 
-	// DmaCode US TV market (DMA) code, empty outside the US. On a paid plan.
+	// DmaCode The code of the US television market (DMA) the city is in, such as `501` for New York. It is empty outside the US. From the `starter` tier.
 	//
 	// Example:
 	DmaCode *string `json:"dma_code,omitempty"`
 
-	// FlagEmoji The country's flag, as an emoji.
+	// FlagEmoji The country's flag as an emoji, to print beside its name.
 	//
 	// Example: 🇦🇹
 	FlagEmoji string `json:"flag_emoji"`
 
-	// FlagUnicode The Unicode code points of the flag emoji.
+	// FlagUnicode The country's flag as Unicode code points, for a program that can't print the emoji.
 	//
 	// Example: U+1F1E6 U+1F1F9
 	FlagUnicode string `json:"flag_unicode"`
 
-	// GeonameID GeoNames ID of the city. On a paid plan.
+	// GeonameID The city's ID in GeoNames, to join with other data about places. From the `starter` tier.
 	//
 	// Example: 2761369
 	GeonameID *string `json:"geoname_id,omitempty"`
 
-	// LastChanged The day the range's location last changed. On a paid plan.
+	// LastChanged The last day this address moved to another place in our data, as `YYYY-MM-DD`. From the `starter` tier.
 	//
 	// Example: 2026-10-06
 	LastChanged *string `json:"last_changed,omitempty"`
 
-	// Latitude Latitude of the city. On a paid plan.
+	// Latitude The latitude of the city, and not of the visitor's house. From the `starter` tier.
 	//
 	// Example: 48.20849
 	Latitude *float32 `json:"latitude,omitempty"`
 
-	// Longitude Longitude of the city. On a paid plan.
+	// Longitude The longitude of the city. From the `starter` tier.
 	//
 	// Example: 16.37208
 	Longitude *float32 `json:"longitude,omitempty"`
 
-	// PostalCode Postal code. On a paid plan.
+	// PostalCode The address's own postal code where we know it, and otherwise the city's main one. It is empty in countries that have none, and where we know of none. From the `starter` tier.
 	//
 	// Example: 1230
 	PostalCode *string `json:"postal_code,omitempty"`
 
-	// Region Region (state or province). On a paid plan.
+	// Region The state, province or region. From the `starter` tier.
 	//
 	// Example: Vienna
 	Region *string `json:"region,omitempty"`
 
-	// RegionCode ISO 3166-2 region code. On a paid plan.
+	// RegionCode The region's ISO 3166-2 code, the one to compare when a rule is about a single state. Some regions have none. From the `starter` tier.
 	//
 	// Example: AT-9
 	RegionCode *string `json:"region_code,omitempty"`
 
-	// Timezone IANA timezone of the address.
+	// Timezone The time zone at the address, by its IANA name, the way date libraries take it.
 	//
 	// Example: Europe/Vienna
 	Timezone string `json:"timezone"`
 }
 
-// LookupError Every non-2xx response carries this shape.
+// LookupError What every answer but a `200` looks like.
 type LookupError struct {
-	// Error A human-readable explanation of the failure.
+	// Error What went wrong, in words for your log. The status and `Retry-After` are enough to decide what to do next.
 	//
 	// Example: not a valid IP address
 	Error string `json:"error"`
 }
 
-// LookupResponse The union of every tier's answer. Every answer carries `ip`, `is_bogon`,
-// the Tor and relay members, `is_anycast`, `hostname`, `location`,
-// `asn` and `is_vpn`;
-// each remaining field is present when your tier includes it, and absent
-// otherwise. A client that must work across plans should treat an absent
-// flag as unknown rather than as `false`.
+// LookupResponse What we know about one address. Read `is_relay` first, then `is_tor` and `is_vpn`, then the proxy flags, and `is_hosting` last: many relay addresses look like a server's as well, and iPhone users are behind them. A field your plan doesn't answer is missing, and nobody checked it, so it isn't `false`. Each field below says from which tier it is answered, `starter`, `scale` or `max`, and `plan.tier` in `GET /api/v1/entitlement` is the one you are on. Every field by plan: https://docs.vpndetection.io/api#what-each-plan-answers
 type LookupResponse struct {
-	// Abuse Where to report abuse from the address, from our IP Abuse Contact
-	// database. On a paid plan. Every key is present whenever the object is: empty
-	// strings where no record covers the address.
+	// Abuse Whom to write to when somebody attacks you or sends spam from the address. The fields are empty when we have no contact. On the `max` tier.
 	Abuse *AbuseContact `json:"abuse,omitempty"`
 
-	// Asn The autonomous system that announces the address. Every answer.
-	// Each field is present whenever the object is: `asn` is 0 and the rest
-	// empty where no announcement covers the address.
+	// Asn The network that announces the address: who runs the line or the server, and not where the visitor is. When no network announces it, `asn` is `0` and the rest is empty. On every plan, with `type` from the `starter` tier.
 	Asn *Asn `json:"asn,omitempty"`
 
-	// Bittorrent Detail for `is_bittorrent`. Empty when false. On a paid plan.
+	// Bittorrent When BitTorrent clients were here, and about how many. `{}` when `is_bittorrent` is `false`. From the `scale` tier.
 	Bittorrent *BitTorrentDetail `json:"bittorrent,omitempty"`
 
-	// Bot Detail for `is_bot`. Empty when false. On a paid plan.
+	// Bot Whose bot it is, what it does, and whether to believe it. `{}` when `is_bot` is `false`. From the `scale` tier.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached On every answer, `false`: a key past its organization's quota, or a
-	// paid key's overage cap, is refused with a `429` rather than answered
-	// (since 2026-12-04), and the member stays for the clients that read
-	// it.
+	// CapReached Always `false`. A key past its quota gets a `429` and no answer, so there is nothing to test here. The field stays for clients that already read it.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
-	// Carrier Detail for `is_carrier`. Empty when false. On a paid plan.
+	// Carrier Which phone network it is. `{}` when `is_carrier` is `false`. From the `scale` tier.
 	Carrier *CarrierDetail `json:"carrier,omitempty"`
 
-	// Cdn Detail for `is_cdn`. Empty when false. On a paid plan.
+	// Cdn Whose CDN it is. `{}` when `is_cdn` is `false`. From the `scale` tier.
 	Cdn *ClassDetail `json:"cdn,omitempty"`
 
-	// Company Who uses the address, from our IP Company database. On a paid plan. Every
-	// key is present whenever the object is: empty strings where no record
-	// covers the address.
+	// Company Who uses the address, often a customer of the network in `asn`. The fields are empty when we have no record. On the `max` tier.
 	Company *Company `json:"company,omitempty"`
 
-	// Dcproxy Detail for `is_dcproxy`. Empty when false. On a paid plan.
+	// Dcproxy Which datacenter proxy service had the address, and how steadily. `{}` when `is_dcproxy` is `false`. On the `max` tier.
 	Dcproxy *ProxyDetail `json:"dcproxy,omitempty"`
 
-	// DNSResolver Detail for `is_dns_resolver`. Empty when false. On a paid plan.
+	// DNSResolver What the DNS server answered. `{}` when `is_dns_resolver` is `false`. From the `scale` tier.
 	DNSResolver *DNSResolverDetail `json:"dns_resolver,omitempty"`
 
-	// Hosting Detail for `is_hosting`. Empty when false. On a paid plan.
+	// Hosting Whose server it is. `{}` when `is_hosting` is `false`. From the `scale` tier.
 	Hosting *ClassDetail `json:"hosting,omitempty"`
 
-	// Hostname The name the address's reverse DNS (PTR) record points to, from our IP RDNS database; an empty string when it has none. Every answer.
+	// Hostname The name reverse DNS (PTR) gives the address, or an empty string when we know of none. Whoever runs the network can put anything there, so take it as a hint and never as proof. On every plan.
 	//
 	// Example:
 	Hostname *string `json:"hostname,omitempty"`
 
-	// IP The address that was looked up, normalized.
+	// IP The address that was looked up, in its shortest spelling. An IPv4 address written as IPv6 (`::ffff:1.1.1.1`) comes back as IPv4.
 	//
 	// Example: 1.1.1.1
 	IP string `json:"ip"`
 
-	// IsAnycast Whether the address is announced from many places at once, as a public DNS resolver's or a CDN's edge is. Every answer.
+	// IsAnycast Whether the address is announced from many places at once, as those of public DNS servers, CDNs and some company gateways are. It has no one place, so don't act on its `location`. On every plan.
 	IsAnycast *bool `json:"is_anycast,omitempty"`
 
-	// IsBittorrent Whether a BitTorrent client was seen on the address in the last 90 days. On a paid plan.
+	// IsBittorrent Whether a BitTorrent client was seen at the address in the last 90 days. Where many people share an address, on a VPN or a phone network, it says little about the one in front of you. From the `scale` tier.
 	IsBittorrent *bool `json:"is_bittorrent,omitempty"`
 
-	// IsBogon Whether the address is reserved space (RFC 1918, loopback, link-local,
-	// documentation ranges and their IPv6 equivalents), answered from the
-	// address alone. Every answer.
+	// IsBogon Whether the address is private or reserved, such as `10.0.0.5` or `127.0.0.1`. In production it means that you looked up your own proxy or load balancer rather than your visitor. Every other flag is then `false`. On every plan.
 	IsBogon *bool `json:"is_bogon,omitempty"`
 
-	// IsBot Whether an automated client uses the address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan.
+	// IsBot Whether an automated client works from the address: a search engine's crawler, an AI company's, an uptime monitor, an internet scanner or a webhook sender. The flag is about the address, while `user_agent` judges the request itself. From the `starter` tier.
 	IsBot *bool `json:"is_bot,omitempty"`
 
-	// IsCarrier Whether the address is a mobile carrier's, where many phones can share one address. On a paid plan.
+	// IsCarrier Whether the address belongs to a phone network, where thousands of people can share one. It is a reason to go easier on the visitor: turn the refusal another flag asks for into a question. From the `scale` tier.
 	IsCarrier *bool `json:"is_carrier,omitempty"`
 
-	// IsCdn Whether the address belongs to a CDN. On a paid plan.
+	// IsCdn Whether the address is a CDN's, such as Cloudflare's or Fastly's. If your visitors keep showing up with this flag, your code is probably looking up your own CDN in place of them. From the `starter` tier.
 	IsCdn *bool `json:"is_cdn,omitempty"`
 
-	// IsDcproxy Whether the address is one a datacenter proxy service sells or runs on, a proxy company's own ranges included, seen in the last 90 days. On a paid plan.
+	// IsDcproxy Whether a datacenter proxy service sold the address, or ran on it, in the last 90 days. Nobody lives there, which makes this the clearest of the five proxy flags. From the `scale` tier.
 	IsDcproxy *bool `json:"is_dcproxy,omitempty"`
 
-	// IsDNSResolver Whether an open DNS resolver answered on the address. On a paid plan.
+	// IsDNSResolver Whether a DNS server answered at the address in the last 90 days. Many of them refuse strangers: `dns_resolver.answer_correct` marks the ones that resolve names for anybody. From the `scale` tier.
 	IsDNSResolver *bool `json:"is_dns_resolver,omitempty"`
 
-	// IsHosting Whether the address belongs to a hosting or cloud provider. On a paid plan.
+	// IsHosting Whether the address belongs to a hosting or cloud company. The request comes from a server, then, and not from somebody's home or phone: a scraper, perhaps, but also a search engine, a webhook you asked for, a VPN or a relay. From the `starter` tier.
 	IsHosting *bool `json:"is_hosting,omitempty"`
 
-	// IsIspproxy Whether the address is one an ISP proxy service sells or runs on: a proxy server in a datacenter, on address space an internet service provider registers or announces, listed in the last 90 days. On a paid plan.
+	// IsIspproxy Whether an ISP proxy service sold the address, or ran on it, in the last 90 days: a server in a datacenter, on addresses that an internet provider registers or announces, so that it passes for a home connection. From the `scale` tier.
 	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
 
-	// IsMobproxy Whether the address was seen in a mobile proxy pool in the last 90 days. On a paid plan.
+	// IsMobproxy Whether the address was in a mobile proxy network in the last 90 days. Phones share addresses by the thousand, so one phone lent to strangers marks all the others. From the `scale` tier.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
-	// IsPubproxy Whether a public proxy, one anyone can connect through, was seen listening on the address or sending its traffic out from it in the last 90 days. On a paid plan.
+	// IsPubproxy Whether a public proxy, one that anybody can use, listened on the address or sent its traffic out from it in the last 90 days. From the `scale` tier.
 	IsPubproxy *bool `json:"is_pubproxy,omitempty"`
 
-	// IsRelay Whether the address is privacy relay or enterprise web gateway egress, such as iCloud Private Relay or Zscaler. Every answer.
+	// IsRelay Whether the visitor comes through a privacy relay, such as iCloud Private Relay, or through a company gateway, such as Zscaler. iPhone users or a whole office can share such an address, so let them through before you test any other flag. On every plan.
 	IsRelay *bool `json:"is_relay,omitempty"`
 
-	// IsResproxy Whether the address was seen in a residential proxy pool in the last 90 days. On a paid plan.
+	// IsResproxy Whether the address was in a residential proxy network in the last 90 days. It is usually somebody's home connection, lent to strangers, often without its owner knowing, and by now it may be another household's. Ask for more before you refuse. From the `scale` tier.
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
-	// IsSatellite Whether the address is a satellite operator's. On a paid plan.
+	// IsSatellite Whether the address belongs to a satellite internet operator, such as Starlink: a home far from any cable, a ship, a plane. Many people share few addresses there, as on a phone network. From the `scale` tier.
 	IsSatellite *bool `json:"is_satellite,omitempty"`
 
-	// IsSMTP Whether a mail server answered on the address. On a paid plan.
+	// IsSMTP Whether a mail server answered at the address in the last 90 days, on port 587. From the `scale` tier.
 	IsSMTP *bool `json:"is_smtp,omitempty"`
 
-	// IsSSH Whether an SSH server answered on the address. On a paid plan.
+	// IsSSH Whether an SSH server answered at the address in the last 90 days, on port 22. It hints at a machine more than at a person, so weigh it in a review and never refuse on it alone. From the `scale` tier.
 	IsSSH *bool `json:"is_ssh,omitempty"`
 
-	// IsTor Whether the address is a Tor node. Every answer.
+	// IsTor Whether the address is a Tor node. Every kind of node counts, so now and then it is a volunteer with a node at home, browsing without Tor. On every plan.
 	IsTor *bool `json:"is_tor,omitempty"`
 
-	// IsVpn Whether the address is VPN infrastructure. Keys off presence in the
-	// VPN dataset, so an unattributed range with no provider is still
-	// `true`.
+	// IsVpn Whether the address belongs to a VPN. A VPN we can't name counts too: the flag is `true` and `vpn.provider` is empty. On every plan.
 	IsVpn *bool `json:"is_vpn,omitempty"`
 
-	// IsWeb Whether a web server answered on the address, on port 80 or 443. On a paid plan.
+	// IsWeb Whether a web server answered at the address in the last 30 days, on port 80 or 443. Plenty of homes and offices have one, in a router or a camera. From the `scale` tier.
 	IsWeb *bool `json:"is_web,omitempty"`
 
-	// Ispproxy Detail for `is_ispproxy`. Empty when false. On a paid plan.
+	// Ispproxy Which ISP proxy service sells the address, and how sure we are of it. `{}` when `is_ispproxy` is `false`. On the `max` tier.
 	Ispproxy *IspproxyDetail `json:"ispproxy,omitempty"`
 
-	// Location Where the address is: the fields of our IP Country database on every
-	// answer, and our IP Geolocation database's finer
-	// ones on a paid plan. Each field your plan includes is present whenever
-	// the object is, so an address in no country, or a private one, answers
-	// empty strings and zeros.
+	// Location Where the address is, which isn't always where the person is: behind a VPN it is the server's place, and behind a company gateway the gateway's. The country comes on every plan, and the region, city and coordinates from the `starter` tier. When we can't place an address, the fields are there and empty, or `0`.
 	Location *Location `json:"location,omitempty"`
 
-	// Mobproxy Detail for `is_mobproxy`. Empty when false. On a paid plan.
+	// Mobproxy Which mobile proxy network had the address, and how steadily. `{}` when `is_mobproxy` is `false`. On the `max` tier.
 	Mobproxy *ProxyDetail `json:"mobproxy,omitempty"`
 
-	// Pubproxy Detail for `is_pubproxy`. Empty when false. On a paid plan.
+	// Pubproxy Which end of a public proxy is here, and when it last worked. `{}` when `is_pubproxy` is `false`. On the `max` tier.
 	Pubproxy *PubproxyDetail `json:"pubproxy,omitempty"`
 
-	// Relay Detail for `is_relay`. Empty when false. Every answer.
+	// Relay Which relay or gateway it is. `{}` when `is_relay` is `false`. Behind a company gateway, `location` is the gateway's own, which can be in another country. On every plan.
 	Relay *ClassDetail `json:"relay,omitempty"`
 
-	// Resproxy Detail for `is_resproxy`. Empty when false. On a paid plan.
+	// Resproxy Which residential proxy network had the address, and how steadily. `{}` when `is_resproxy` is `false`. On the `max` tier.
 	Resproxy *ProxyDetail `json:"resproxy,omitempty"`
 
-	// Satellite Detail for `is_satellite`. Empty when false. On a paid plan.
+	// Satellite Which satellite operator it is, and whom it sells to. `{}` when `is_satellite` is `false`. From the `scale` tier.
 	Satellite *SatelliteDetail `json:"satellite,omitempty"`
 
-	// SMTP Detail for `is_smtp`. Empty when false. On a paid plan.
+	// SMTP What the mail server said of itself. `{}` when `is_smtp` is `false`. From the `scale` tier.
 	SMTP *SMTPDetail `json:"smtp,omitempty"`
 
-	// SSH Detail for `is_ssh`. Empty when false. On a paid plan.
+	// SSH What the SSH server said of itself. `{}` when `is_ssh` is `false`. From the `scale` tier.
 	SSH *SSHDetail `json:"ssh,omitempty"`
 
-	// Tor Detail for `is_tor`. Empty when false. Every answer. The tor dataset
-	// carries no provider, so `provider` and `provider_name` are always
-	// empty strings.
+	// Tor When the node was last seen. `{}` when `is_tor` is `false`. Nobody sells a Tor node, so its `provider` and `provider_name` are always empty. On every plan.
 	Tor *ClassDetail `json:"tor,omitempty"`
 
-	// UserAgent When the request sent `user_agent`, from the scale tier: the agent
-	// it names and whether this address bears it out. Absent otherwise.
+	// UserAgent What the `User-Agent` you sent with the lookup says it is, and whether this address bears that out. Missing when you sent none. From the `scale` tier.
 	UserAgent *UserAgentVerdict `json:"user_agent,omitempty"`
 
-	// Vpn Detail for `is_vpn`. Empty when `is_vpn` is false. On a paid plan.
+	// Vpn Which VPN it is, and when it was last seen there. `{}` when `is_vpn` is `false`. From the `starter` tier.
 	Vpn *VpnDetail `json:"vpn,omitempty"`
 
-	// Web Detail for `is_web`: a row per port that answered, lowest first, and `[]` when false. On a paid plan.
+	// Web What the web server answered, an entry for each port, the lowest first. `[]` when `is_web` is `false`. From the `scale` tier.
 	Web *[]WebDetail `json:"web,omitempty"`
 }
 
-// OauthError defines model for OauthError.
+// OauthError What every refusal by an OAuth endpoint looks like (RFC 6749, section 5.2).
 type OauthError struct {
-	Error            string  `json:"error"`
+	// Error What went wrong, as a code to branch on.
+	Error string `json:"error"`
+
+	// ErrorDescription What went wrong in words, when there is more to say than the code.
 	ErrorDescription *string `json:"error_description,omitempty"`
 }
 
-// OauthMetadata defines model for OauthMetadata.
+// OauthMetadata What this authorization server has to offer, under the names RFC 8414 gives it.
 type OauthMetadata struct {
+	// AuthorizationEndpoint Where to send a person's browser.
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 
-	// AuthorizationResponseIssParameterSupported RFC 9207. A redirect back from the authorization endpoint carries `iss`.
+	// AuthorizationResponseIssParameterSupported Whether the person's answer comes back with this server's name in `iss` (RFC 9207), so that an app with several servers knows which one is talking.
 	AuthorizationResponseIssParameterSupported *bool `json:"authorization_response_iss_parameter_supported,omitempty"`
 
-	// ClientIDMetadataDocumentSupported Any client may sign in with an https `client_id` serving its own metadata.
-	ClientIDMetadataDocumentSupported *bool     `json:"client_id_metadata_document_supported,omitempty"`
-	CodeChallengeMethodsSupported     *[]string `json:"code_challenge_methods_supported,omitempty"`
-	DeviceAuthorizationEndpoint       *string   `json:"device_authorization_endpoint,omitempty"`
-	GrantTypesSupported               *[]string `json:"grant_types_supported,omitempty"`
-	Issuer                            string    `json:"issuer"`
+	// ClientIDMetadataDocumentSupported Whether an app can sign people in with no registration, by using the `https` URL of its metadata as its `client_id`.
+	ClientIDMetadataDocumentSupported *bool `json:"client_id_metadata_document_supported,omitempty"`
 
-	// RegistrationEndpoint RFC 7591 dynamic client registration, for a client that cannot serve its own metadata.
-	RegistrationEndpoint   *string   `json:"registration_endpoint,omitempty"`
+	// CodeChallengeMethodsSupported `S256`, and nothing else.
+	CodeChallengeMethodsSupported *[]string `json:"code_challenge_methods_supported,omitempty"`
+
+	// DeviceAuthorizationEndpoint Where a program that can't receive a redirect starts.
+	DeviceAuthorizationEndpoint *string `json:"device_authorization_endpoint,omitempty"`
+
+	// GrantTypesSupported The grants the token endpoint takes.
+	GrantTypesSupported *[]string `json:"grant_types_supported,omitempty"`
+
+	// Issuer This server's own address, and the `iss` to expect in its answers.
+	Issuer string `json:"issuer"`
+
+	// RegistrationEndpoint Where an app without a metadata URL of its own registers (RFC 7591).
+	RegistrationEndpoint *string `json:"registration_endpoint,omitempty"`
+
+	// ResponseTypesSupported `code`, and nothing else.
 	ResponseTypesSupported *[]string `json:"response_types_supported,omitempty"`
-	RevocationEndpoint     *string   `json:"revocation_endpoint,omitempty"`
-	ScopesSupported        *[]string `json:"scopes_supported,omitempty"`
-	ServiceDocumentation   *string   `json:"service_documentation,omitempty"`
-	TokenEndpoint          string    `json:"token_endpoint"`
 
-	// TokenEndpointAuthMethodsSupported Always `none`. Every client is public and has no secret.
+	// RevocationEndpoint Where to end a token.
+	RevocationEndpoint *string `json:"revocation_endpoint,omitempty"`
+
+	// ScopesSupported Every scope a token can hold. An app that we didn't register gets `apikeys.use` alone.
+	ScopesSupported      *[]string `json:"scopes_supported,omitempty"`
+	ServiceDocumentation *string   `json:"service_documentation,omitempty"`
+
+	// TokenEndpoint Where to trade a code or a refresh token.
+	TokenEndpoint string `json:"token_endpoint"`
+
+	// TokenEndpointAuthMethodsSupported `none`, and nothing else: no app here has a client secret.
 	TokenEndpointAuthMethodsSupported *[]string `json:"token_endpoint_auth_methods_supported,omitempty"`
 }
 
-// ProxyDetail The shared detail shape for the residential, datacenter and mobile proxy
-// families, measured over a rolling 90-day window. An address leaves the
-// window, and its flag turns false, 90 days after its `last_seen`. Every key
-// is present when the object is populated; the object is `{}` when its flag
-// is false.
+// ProxyDetail Which proxy network had the address, and how steadily, over the last 90 days. An address in steady use and one that was seen a single time both set the flag, and these numbers tell them apart. The object is `{}` when the flag is `false`, which it becomes 90 days after `last_seen`. On the `max` tier.
 type ProxyDetail struct {
-	// FirstSeen The earliest date within the window this address was seen in the pool.
+	// FirstSeen The first of the last 90 days on which a proxy network had the address. It may have had it before that too.
 	//
 	// Example: 2026-06-14
 	FirstSeen *openapi_types.Date `json:"first_seen,omitempty"`
 
-	// Hits How many times the address was observed in the pool during the window.
+	// Hits How many times the address turned up in a proxy network over the 90 days.
 	//
-	// Example: 42
+	// Example: 142
 	Hits *int `json:"hits,omitempty"`
 
-	// HitsDaysPct The highest share of the window's days, in percent, on which any
-	// one proxy network saw the address. An address several networks share
-	// reads its busiest network's share, not the days they saw it on
-	// together. A high value means a stable pool member rather than a
-	// one-off sighting.
-	//
+	// HitsDaysPct On what share of the 90 days, in percent, the address was in the proxy network that had it the most: `100` is every day, `1` a single one.
 	//
 	// Example: 63
 	HitsDaysPct *int `json:"hits_days_pct,omitempty"`
 
-	// LastSeen The most recent date this address was seen in the pool, no more than 90 days ago.
+	// LastSeen The last day a proxy network had the address, never more than 90 days ago. The longer ago, the likelier that somebody else has the address now.
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// Provider The proxy network's ID, or an empty string where unattributed.
+	// Provider The proxy network's ID. When several had the address, this is the one that had it on the most days. It is empty when we can't say which it was.
 	//
 	// Example: brightdata
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName The name the provider catalog gives the proxy network; an empty string where
-	// the catalog names none or the address is unattributed.
-	//
+	// ProviderName The proxy network's name, to show to people. It is empty when `provider` is, or when our catalog has no name for the ID.
 	//
 	// Example: Bright Data
 	ProviderName *string `json:"provider_name,omitempty"`
 
-	// ProvidersNum How many distinct proxy networks this address was seen in.
+	// ProvidersNum How many different proxy networks had the address over the 90 days.
 	//
 	// Example: 2
 	ProvidersNum *int `json:"providers_num,omitempty"`
 }
 
-// PubproxyDetail The address in Public Proxy IP, open proxies anyone can connect
-// through, measured over a rolling 90-day window. An address leaves the
-// window, and its flag turns false, 90 days after its `last_seen`. An
-// address is either end of a proxy, or both: where it listens, and where
-// its traffic leaves from. Every key is present when the object is
-// populated; the object is `{}` when `is_pubproxy` is false.
+// PubproxyDetail The public proxies at the address over the last 90 days. A proxy has one end that listens (`entry`) and one where its traffic comes out (`exit`), and your visitor arrives from an `exit`. The object is `{}` when `is_pubproxy` is `false`, which it becomes 90 days after `last_seen`. On the `max` tier.
 type PubproxyDetail struct {
-	// Entry Whether a public proxy listens on this address.
+	// Entry Whether a public proxy listens on the address.
 	//
 	// Example: true
 	Entry *bool `json:"entry,omitempty"`
 
-	// Exit Whether a public proxy's traffic leaves from this address.
+	// Exit Whether a public proxy's traffic comes out of the address, as your visitor's would.
 	//
 	// Example: false
 	Exit *bool `json:"exit,omitempty"`
 
-	// LastSeen The most recent date a proxy on this address was seen, no more than 90 days ago.
+	// LastSeen The last day either end of a public proxy was seen here, never more than 90 days ago.
 	//
 	// Example: 2026-10-17
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// LastUsable The most recent date within the window a request through a proxy on
-	// this address was answered, as YYYY-MM-DD, or an empty string when
-	// none was.
-	//
+	// LastUsable The last day a request through one of these proxies got an answer, as `YYYY-MM-DD`, or an empty string when none did in the 90 days.
 	//
 	// Example: 2026-10-17
 	LastUsable *string `json:"last_usable,omitempty"`
 
-	// NumPorts How many distinct ports a public proxy listens on at this address;
-	// 0 when it is only an exit, or its port is not known.
-	//
+	// NumPorts On how many ports a public proxy listens here. `0` when the address is only an `exit`, or when the port isn't known.
 	//
 	// Example: 1
 	NumPorts *int `json:"num_ports,omitempty"`
 
-	// NumProxies How many distinct public proxies' traffic left from this address;
-	// 0 when it is only an entry.
-	//
+	// NumProxies How many public proxies send their traffic out from here. `0` when the address is only an `entry`.
 	//
 	// Example: 0
 	NumProxies *int `json:"num_proxies,omitempty"`
 
-	// Protocols The protocols of the proxies listening on or leaving from this
-	// address: `http`, `https` (an HTTP proxy that also tunnels HTTPS),
-	// `socks4` or `socks5`. Empty where only the address is known.
-	//
+	// Protocols What the proxies here speak: `http`, `https` (an HTTP proxy that tunnels HTTPS as well), `socks4` or `socks5`. `[]` when that isn't known.
 	//
 	// Example: ["http","https"]
 	Protocols *[]string `json:"protocols,omitempty"`
 }
 
-// RevokeRequest defines model for RevokeRequest.
+// RevokeRequest The token to end.
 type RevokeRequest struct {
-	// ClientID Accepted and not checked.
+	// ClientID Taken, and not checked.
 	ClientID *string `json:"client_id,omitempty"`
 
 	// Token An access token or a refresh token.
 	Token string `json:"token"`
 }
 
-// SatelliteDetail The satellite operator whose space the address is, from our Satellite IP
-// database. Every key is present when the object is populated; the object
-// is `{}` when `is_satellite` is false.
+// SatelliteDetail The satellite operator the address belongs to, and whom it sells to. The object is `{}` when `is_satellite` is `false`. From the `scale` tier.
 type SatelliteDetail struct {
-	// Asn The AS the operator announces it from.
+	// Asn The AS number the operator announces the address from.
 	//
 	// Example: 14593
 	Asn *int `json:"asn,omitempty"`
 
-	// Confidence `high`, `medium` or `low`.
+	// Confidence How sure we are that the operator's customers are behind the address: `high`, or `medium` where we are less sure.
 	//
 	// Example: high
 	Confidence *string `json:"confidence,omitempty"`
 
-	// Country ISO 3166 country code.
+	// Country The country of the people behind the address, as a two-letter ISO 3166 code.
 	//
 	// Example: US
 	Country *string `json:"country,omitempty"`
 
-	// Orbit The orbit: `leo`, `meo` or `geo`.
+	// Orbit How high the satellites fly: `leo` (low), `meo` (medium) or `geo` (geostationary). Over `geo` a round trip takes more than half a second, so a slow visitor there isn't a suspicious one.
 	//
 	// Example: leo
 	Orbit *string `json:"orbit,omitempty"`
 
-	// Provider The operator's ID in Satellite IP Provider.
+	// Provider The operator's ID, the one to compare in code.
 	//
 	// Example: starlink
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName The operator's name.
+	// ProviderName The operator's name, to show to people.
 	//
 	// Example: Starlink
 	ProviderName *string `json:"provider_name,omitempty"`
 
-	// Segment Who the space serves, such as consumer or maritime.
+	// Segment Whom the operator sells these addresses to: `consumer`, `enterprise`, `maritime`, `aviation`, or `mixed` when several of them share the addresses.
 	//
 	// Example: consumer
 	Segment *string `json:"segment,omitempty"`
 }
 
-// SMTPDetail The mail server that answered on the address, from our SMTP IP database.
-// Every key is present when the object is populated; the object is `{}`
-// when `is_smtp` is false.
+// SMTPDetail The mail server that answered at the address. The object is `{}` when `is_smtp` is `false`. From the `scale` tier.
 type SMTPDetail struct {
-	// Banner Its banner.
+	// Banner The server's greeting, usually with its host name and software. It is cut at 512 characters.
 	//
 	// Example: 220 mail.example.com ESMTP Postfix
 	Banner *string `json:"banner,omitempty"`
 
-	// FirstSeen The first day it answered.
+	// FirstSeen The first day the port was open, within the last 90.
 	//
-	// Example: 2026-08-04
+	// Example: 2026-08-24
 	FirstSeen *string `json:"first_seen,omitempty"`
 
-	// LastSeen The last day it did.
+	// LastSeen The last day the port was open.
 	//
 	// Example: 2026-11-15
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// Port The port the server answered on.
+	// Port The port the mail server answered on, which is always `587`, where people hand in the mail they send.
 	//
-	// Example: 25
+	// Example: 587
 	Port *int `json:"port,omitempty"`
 
-	// SessionOk A session was set up.
+	// SessionOk Always `true`: a port that was open and never greeted anybody isn't reported.
 	//
 	// Example: true
 	SessionOk *bool `json:"session_ok,omitempty"`
 }
 
-// SSHDetail The SSH server that answered on the address, from our SSH IP database.
-// Every key is present when the object is populated; the object is `{}`
-// when `is_ssh` is false.
+// SSHDetail The SSH server that answered at the address. The object is `{}` when `is_ssh` is `false`. From the `scale` tier.
 type SSHDetail struct {
-	// Banner Its banner.
+	// Banner How the server introduced itself, usually with its software and version. It is cut at 512 characters.
 	//
 	// Example: SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5
 	Banner *string `json:"banner,omitempty"`
 
-	// FirstSeen The first day it answered.
+	// FirstSeen The first day the port was open, within the last 90.
 	//
-	// Example: 2026-08-04
+	// Example: 2026-08-24
 	FirstSeen *string `json:"first_seen,omitempty"`
 
-	// HostKeyFp Its host key's fingerprint.
+	// HostKeyFp The fingerprint of the server's host key: `SHA256:` and 64 hexadecimal digits. `ssh-keygen` prints the same fingerprint in base64, so convert one of them before you compare.
 	//
-	// Example: SHA256:9Bq3Jrm6pVJ7QqV2c8l0pE6f8wJ4sZ4u5tYyH9cXo1E
+	// Example: SHA256:5f1b3c0e9a7d4826b1e0f7c35a9d2e64780c4b1f93ae5d27c60f18b4e3927ad5
 	HostKeyFp *string `json:"host_key_fp,omitempty"`
 
-	// LastSeen The last day it did.
+	// LastSeen The last day the port was open.
 	//
 	// Example: 2026-11-15
 	LastSeen *string `json:"last_seen,omitempty"`
 
-	// Port The port the server answered on.
+	// Port The port the SSH server answered on, which is always `22`.
 	//
 	// Example: 22
 	Port *int `json:"port,omitempty"`
 
-	// SessionOk A session was set up.
+	// SessionOk Always `true`: a port that was open and never answered as SSH isn't reported.
 	//
 	// Example: true
 	SessionOk *bool `json:"session_ok,omitempty"`
 }
 
-// Standing Where your license for a database family stands today. `licensed` is a
-// live grant, `expired` one whose term has ended, and `unlicensed` a
-// database published but never bought.
+// Standing How your organization stands with a database. `licensed`: download it. `expired`: its license has ended, or starts on a day still to come, which `starts` says. `unlicensed`: there is no license, so ask us for one.
 type Standing string
 
-// TokenRequest defines model for TokenRequest.
+// TokenRequest What to trade for tokens. Which fields are needed depends on `grant_type`.
 type TokenRequest struct {
+	// ClientID The app that the code or token was given to.
 	ClientID string `json:"client_id"`
 
-	// Code Required by the authorization code grant.
+	// Code For an authorization code: the `code` that came to your redirect address.
 	Code *string `json:"code,omitempty"`
 
-	// CodeVerifier Required by the authorization code grant.
+	// CodeVerifier For an authorization code: the secret whose SHA-256 you sent as `code_challenge`.
 	CodeVerifier *string `json:"code_verifier,omitempty"`
 
-	// DeviceCode Required by the device code grant.
+	// DeviceCode For a device code: the one you were given.
 	DeviceCode *string `json:"device_code,omitempty"`
 
-	// GrantType `urn:ietf:params:oauth:grant-type:device_code`, `authorization_code` or `refresh_token`.
+	// GrantType What you are trading in: `urn:ietf:params:oauth:grant-type:device_code`, `authorization_code` or `refresh_token`.
 	GrantType string `json:"grant_type"`
 
-	// RedirectURI Required by the authorization code grant: the `redirect_uri` the code was issued against, exactly.
+	// RedirectURI For an authorization code: the address you sent to `/oauth/authorize`, letter for letter.
 	RedirectURI *string `json:"redirect_uri,omitempty"`
 
-	// RefreshToken Required by the refresh token grant.
+	// RefreshToken For a refresh token: the newest one you have.
 	RefreshToken *string `json:"refresh_token,omitempty"`
 
-	// Resource Authorization code grant, optional: RFC 8707, and it must name what was authorized.
+	// Resource For an authorization code, if you send it at all: the `resource` the person approved.
 	Resource *string `json:"resource,omitempty"`
 }
 
-// TokenResponse defines model for TokenResponse.
+// TokenResponse The tokens, and what they allow.
 type TokenResponse struct {
+	// AccessToken What to send, as `Authorization: Bearer <token>`.
 	AccessToken string `json:"access_token"`
 
-	// ExpiresIn Seconds until the access token expires.
+	// ExpiresIn How many seconds the access token lasts.
 	ExpiresIn int `json:"expires_in"`
 
-	// MslmApikey Not part of OAuth, and only for our own clients: a client that signed
-	// in with a Client ID Metadata Document or registered itself never
-	// receives a key. The API
-	// key itself, so a device ends up holding an ordinary key. Returned by
-	// the device code and authorization code grants only, never by a
-	// refresh, and only alongside
-	// `mslm:apikey_id`. Absent when that key's secret cannot be read back,
-	// which is the case for a key created before keys could be shown again
-	// in the console; a rotated key can be.
+	// MslmApikey The API key the person picked, so that a device ends up with an ordinary key. It is no part of OAuth, and only clients that we registered ourselves get it: once, for a device code or an authorization code, beside `mslm:apikey_id`. Missing when the key was made before secrets were kept, until somebody rotates it.
 	MslmApikey *string `json:"mslm:apikey,omitempty"`
 
-	// MslmApikeyID Not part of OAuth, and only for our own clients. The ID of the API
-	// key the person picked when they approved, returned by every grant
-	// while this authorization may still read that key back. Absent when
-	// no key was picked, or when the person's role no longer allows
-	// reading keys back.
+	// MslmApikeyID The ID of the API key the person picked. It is no part of OAuth, and only clients that we registered ourselves get it, with every grant, for as long as this sign-in may read the key. Missing when no key was picked, or when the person's role no longer lets them see keys.
 	MslmApikeyID *string `json:"mslm:apikey_id,omitempty"`
 
-	// RefreshToken Always returned. A refresh consumes the token it presents, so keep this one.
+	// RefreshToken What to trade when the access token runs out. It comes with every answer and works once, so keep this one and drop the last.
 	RefreshToken *string `json:"refresh_token,omitempty"`
 
-	// Scope What was actually granted, which may be narrower than what was asked for.
+	// Scope What you were granted, which can be less than you asked for.
 	Scope *string `json:"scope,omitempty"`
 
 	// TokenType Always `Bearer`.
 	TokenType string `json:"token_type"`
 }
 
-// UserAgentVerdict defines model for UserAgentVerdict.
+// UserAgentVerdict What the `User-Agent` you sent says it is, and whether the address bears that out. From the `scale` tier, and only when you send one.
 type UserAgentVerdict struct {
-	// Agent The agent the user agent names, such as `Googlebot` or `Chrome`; `Unknown` where it names none.
+	// Agent The browser, app or bot that the `User-Agent` names, such as `Chrome` or `Googlebot`. `Unknown` when it names none.
 	//
 	// Example: Googlebot
 	Agent string `json:"agent"`
 
-	// Kind `browser`, `inapp`, `automation`, `bot`, `ai-bot`, `http-client` or
-	// `unknown`: what kind of client the user agent says it is.
-	//
+	// Kind What sort of client the `User-Agent` names: `browser`, `inapp` (a browser inside an app), `automation` (a browser that a program drives), `bot`, `ai-bot`, `http-client` (a script or a library) or `unknown`.
 	//
 	// Example: bot
 	Kind string `json:"kind"`
 
-	// Verdict `verified`: the agent's operator vouches for this address as it.
-	// `spoofed`: the operator of a bot that publishes its addresses, or
-	// whose registered space it uses, does not vouch for this one, or this
-	// address posed as the bot before. `unverifiable`: a bot no published
-	// list or registered space can confirm. `not_bot`: a browser, an app or
-	// a script.
-	//
+	// Verdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
 	//
 	// Example: verified
 	Verdict UserAgentVerdictVerdict `json:"verdict"`
 }
 
-// UserAgentVerdictVerdict `verified`: the agent's operator vouches for this address as it.
-// `spoofed`: the operator of a bot that publishes its addresses, or
-// whose registered space it uses, does not vouch for this one, or this
-// address posed as the bot before. `unverifiable`: a bot no published
-// list or registered space can confirm. `not_bot`: a browser, an app or
-// a script.
+// UserAgentVerdictVerdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
 //
 // Example: verified
 type UserAgentVerdictVerdict string
 
-// VpnDetail What is known about the VPN attribution. Every key is present when the
-// object is populated, empty values included; the object is `{}` when
-// `is_vpn` is false.
+// VpnDetail Which VPN it is, and when it was last seen on the address. The object is `{}` when `is_vpn` is `false`, and otherwise has every field your plan answers, even one with nothing in it. From the `starter` tier.
 type VpnDetail struct {
-	// Confidence How strongly the attribution is supported.
+	// Confidence How sure we are that it is a VPN: `high`, `medium` or `low`. Where a customer refused by mistake costs you more than a VPN let in, refuse on `high` and ask for more on the others. On the `max` tier.
 	//
 	// Example: high
 	Confidence *string `json:"confidence,omitempty"`
 
-	// LastSeen The most recent date this address was observed as VPN infrastructure.
+	// LastSeen The last day the address was seen as this VPN's. One that is weeks back may be a server the VPN has left.
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
 
-	// Provider The VPN provider's ID, or an empty string for an unattributed range.
+	// Provider The VPN's ID, the one to compare in code. It is empty for a VPN we can't name, so test `is_vpn` when you mean any VPN.
 	//
 	// Example: mullvad
 	Provider *string `json:"provider,omitempty"`
 
-	// ProviderName The name the provider catalog gives the provider, beside the ID to key on;
-	// an empty string where the catalog names none or the range is unattributed.
-	//
+	// ProviderName The VPN's name, to show to people. It is empty when `provider` is, or when our catalog has no name for the ID.
 	//
 	// Example: Mullvad
 	ProviderName *string `json:"provider_name,omitempty"`
 }
 
-// WebDetail One port of the address that answered as a web server, from our Web IP database.
+// WebDetail What a web server answered on one port of the address. Every text here is the server's own, cut at 512 characters, and empty when it sent none.
 type WebDetail struct {
-	// CertBrowserTrusted Browsers trust it.
+	// CertBrowserTrusted Whether the certificate leads back to an authority that browsers trust. `false` without TLS as well.
 	//
 	// Example: true
 	CertBrowserTrusted bool `json:"cert_browser_trusted"`
 
-	// CertIssuerDn Its issuer.
+	// CertIssuerDn Who issued the certificate, by the full distinguished name.
 	//
-	// Example: CN=R11,O=Let's Encrypt,C=US
+	// Example: C=US, O=Let's Encrypt, CN=R11
 	CertIssuerDn string `json:"cert_issuer_dn"`
 
-	// CertSubjectCn The certificate's subject common name.
+	// CertSubjectCn The name on the certificate, usually the host it is for, and often the best clue to whose server this is.
 	//
 	// Example: example.com
 	CertSubjectCn string `json:"cert_subject_cn"`
 
-	// CertSubjectO Its subject organization.
+	// CertSubjectO The organization the certificate names. Most certificates name none.
 	//
 	// Example:
 	CertSubjectO string `json:"cert_subject_o"`
 
-	// FirstSeen The first day the port was open.
+	// FirstSeen The first day the port was open, within the last 90.
 	//
-	// Example: 2026-08-04
+	// Example: 2026-08-24
 	FirstSeen string `json:"first_seen"`
 
-	// LastSeen The last day it was.
+	// LastSeen The last day the port was open.
 	//
 	// Example: 2026-11-15
 	LastSeen string `json:"last_seen"`
 
-	// Location Where it redirected.
+	// Location Where the server redirects to.
 	//
 	// Example:
 	Location string `json:"location"`
 
-	// Port 80 or 443.
+	// Port The port the web server answered on: `80` or `443`.
 	//
 	// Example: 443
 	Port int `json:"port"`
 
-	// Server Its `Server` header.
+	// Server The `Server` header the server sent.
 	//
 	// Example: nginx
 	Server string `json:"server"`
 
-	// SessionOk An HTTP response came back.
+	// SessionOk Whether the server answered over HTTP. One on 443 can complete the handshake and then say nothing.
 	//
 	// Example: true
 	SessionOk bool `json:"session_ok"`
 
-	// StatusCode Its status, 0 where none came.
+	// StatusCode The HTTP status the server answered with, or `0` when it didn't. A redirect isn't followed.
 	//
 	// Example: 200
 	StatusCode int `json:"status_code"`
 
-	// Title The page's title.
+	// Title The title of the page.
 	//
 	// Example: Welcome to nginx!
 	Title string `json:"title"`
 
-	// TLSOk A TLS handshake completed.
+	// TLSOk Whether the server completed a TLS handshake. Always `false` on port 80.
 	//
 	// Example: true
 	TLSOk bool `json:"tls_ok"`
 
-	// TLSVersion The TLS version negotiated, empty without TLS.
+	// TLSVersion The TLS version the two sides agreed on, such as `TLSv1.3`.
 	//
-	// Example: TLS 1.3
+	// Example: TLSv1.3
 	TLSVersion string `json:"tls_version"`
 }
 
 // ApikeyIDParam defines model for ApikeyIdParam.
 type ApikeyIDParam = openapi_types.UUID
 
-// AccountForbidden defines model for AccountForbidden.
+// AccountForbidden How the call ended, as a code.
 type AccountForbidden = AccountRc
 
-// AccountInvalid defines model for AccountInvalid.
+// AccountInvalid How the call ended, as a code.
 type AccountInvalid = AccountRc
 
-// AccountNotFound defines model for AccountNotFound.
+// AccountNotFound How the call ended, as a code.
 type AccountNotFound = AccountRc
 
-// AccountUnauthorized defines model for AccountUnauthorized.
+// AccountUnauthorized How the call ended, as a code.
 type AccountUnauthorized = AccountRc
 
-// KeyCheckUnavailable defines model for KeyCheckUnavailable.
+// KeyCheckUnavailable What every refusal by a database endpoint looks like: a code, with no words around it.
 type KeyCheckUnavailable = Error
 
-// KeyOverHTTP defines model for KeyOverHttp.
+// KeyOverHTTP What every refusal by a database endpoint looks like: a code, with no words around it.
 type KeyOverHTTP = Error
 
-// NotAvailable defines model for NotAvailable.
+// NotAvailable What every refusal by a database endpoint looks like: a code, with no words around it.
 type NotAvailable = Error
 
-// Unauthorized defines model for Unauthorized.
+// Unauthorized What every refusal by a database endpoint looks like: a code, with no words around it.
 type Unauthorized = Error
 
-// UnknownDataset defines model for UnknownDataset.
+// UnknownDataset What every refusal by a database endpoint looks like: a code, with no words around it.
 type UnknownDataset = Error
 
 // DatabaseChecksumParams defines parameters for DatabaseChecksum.
 type DatabaseChecksumParams struct {
-	ID     string         `form:"id" json:"id"`
+	// ID Which database, by the `id` it has in the list's `versions`, such as `vpn_ip_v1`.
+	ID string `form:"id" json:"id"`
+
+	// Format The format of your copy, `csvgz` or `mmdb`: each file has digests of its own.
 	Format DatabaseFormat `form:"format" json:"format"`
 }
 
 // DownloadDatabaseParams defines parameters for DownloadDatabase.
 type DownloadDatabaseParams struct {
-	// ID Dataset ID, e.g. vpn_ip_extended_v1
+	// ID Which database, by the `id` it has in the list's `versions`, such as `vpn_ip_v1`.
 	ID string `form:"id" json:"id"`
 
-	// Format Not every database is built in every format. The `_provider`
-	// catalogs are keyed by provider ID rather than by IP range, so no
-	// MMDB exists for them.
+	// Format `csvgz` for a gzipped CSV, or `mmdb` for a file that MMDB readers open. Not every database comes as both: the provider catalogs, for one, have no addresses to look up, so they are CSV alone. The list says what each one has, in `formats`.
 	Format DatabaseFormat `form:"format" json:"format"`
 
-	// Build One build of the database, by the name a `database.updated` webhook
-	// gives it, so the file is the one whose `sha256` the webhook carries.
-	// Without it, the build that is live.
+	// Build A single build, by the name a `database.updated` webhook gives it, so that the file is the one the webhook's `sha256` is of. Leave it out for the current one.
 	Build *string `form:"build,omitempty" json:"build,omitempty"`
 }
 
 // ListDownloadsParams defines parameters for ListDownloads.
 type ListDownloadsParams struct {
-	// Limit How many attempts to return. Clamped to 1 through 200.
+	// Limit How many to return, from `1` to `200`. A number outside that range is brought back into it.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DatabaseMetadataParams defines parameters for DatabaseMetadata.
 type DatabaseMetadataParams struct {
+	// ID Which database, by the `id` it has in the list's `versions`, such as `vpn_ip_v1`.
 	ID string `form:"id" json:"id"`
 }
 
 // LookupMyIPParams defines parameters for LookupMyIP.
 type LookupMyIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. From
-	// the scale tier, the answer then carries `user_agent`: the agent it
-	// names, and whether this address bears that out. Never kept, and
-	// nothing sent with a lookup feeds our data.
+	// UserAgent A `User-Agent` header to have judged along with the address. From the `scale` tier the verdict is in `user_agent`. It is read for this one answer and never goes into our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
 // OauthAuthorizeParams defines parameters for OauthAuthorize.
 type OauthAuthorizeParams struct {
-	ClientID      string                           `form:"client_id" json:"client_id"`
-	RedirectURI   string                           `form:"redirect_uri" json:"redirect_uri"`
-	ResponseType  OauthAuthorizeParamsResponseType `form:"response_type" json:"response_type"`
-	CodeChallenge string                           `form:"code_challenge" json:"code_challenge"`
+	// ClientID Which app is asking: the `client_id` you registered, or the `https` URL of its metadata.
+	ClientID string `form:"client_id" json:"client_id"`
 
-	// CodeChallengeMethod S256, named explicitly. `plain`, or no method at all, is refused rather than downgraded.
+	// RedirectURI Where the person's answer goes. It has to be one your app lists, letter for letter, except for the port of a loopback address.
+	RedirectURI string `form:"redirect_uri" json:"redirect_uri"`
+
+	// ResponseType Always `code`.
+	ResponseType OauthAuthorizeParamsResponseType `form:"response_type" json:"response_type"`
+
+	// CodeChallenge The SHA-256 of your `code_verifier` in base64url, which is 43 characters. It ties the code to whoever started this sign-in (PKCE), so it is never optional.
+	CodeChallenge string `form:"code_challenge" json:"code_challenge"`
+
+	// CodeChallengeMethod Always `S256`, and it has to be sent: without it, or with `plain`, the request is refused.
 	CodeChallengeMethod OauthAuthorizeParamsCodeChallengeMethod `form:"code_challenge_method" json:"code_challenge_method"`
-	Scope               *string                                 `form:"scope,omitempty" json:"scope,omitempty"`
 
-	// State Returned unchanged. Use it to bind the response to your request.
+	// Scope What you ask for, separated by spaces. What your app may not have is dropped, and the person is shown the rest.
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// State A value of your own, up to 2,048 characters, which comes back with the answer. Check it there, so that nobody can hand you an answer to a sign-in you never started.
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 
-	// Resource RFC 8707. What the token is FOR, so it cannot be replayed elsewhere:
-	// this brand's MCP server, the only resource it issues tokens for.
-	// Anything else answers `invalid_target`. A client that names none is
-	// given that server.
+	// Resource What the token is for (RFC 8707). Our MCP server is the one thing tokens are issued for here: leave this out and you get a token for it, name anything else and the request is refused.
 	Resource *string `form:"resource,omitempty" json:"resource,omitempty"`
 }
 
@@ -1901,10 +1854,7 @@ type OauthAuthorizeParamsCodeChallengeMethod string
 
 // LookupIPParams defines parameters for LookupIP.
 type LookupIPParams struct {
-	// UserAgent The `User-Agent` header of the request you are deciding on. From
-	// the scale tier, the answer then carries `user_agent`: the agent it
-	// names, and whether this address bears that out. Never kept, and
-	// nothing sent with a lookup feeds our data.
+	// UserAgent The `User-Agent` header your visitor sent, so that the answer can tell a real crawler from a visitor using its name. From the `scale` tier the answer judges it, in `user_agent`. It is read for this one answer and never goes into our data.
 	UserAgent *string `form:"user_agent,omitempty" json:"user_agent,omitempty"`
 }
 
@@ -2002,89 +1952,94 @@ type ClientInterface interface {
 
 	// OauthMetadata Discovery
 	//
-	// RFC 8414 authorization server metadata: the endpoints, the grant types
-	// and the scopes this server supports.
+	// Where this server's endpoints are, which grants it takes and which
+	// scopes it knows, as RFC 8414 lays out. Read it when your app starts, so
+	// that no address is written into your code.
 	//
-	// Read this rather than hardcoding endpoints. It is also served at
-	// `/.well-known/openid-configuration`, identically, because several
-	// clients probe that path first.
+	// `/.well-known/openid-configuration` answers the same, for clients that
+	// look there first.
 	//
 	// Corresponds with GET /.well-known/oauth-authorization-server (the `OauthMetadata` operationId).
 	OauthMetadata(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DatabaseChecksum Checksums
 	//
-	// Checksums for one published file, so a download can be verified after it lands.
+	// The digests of one file of the current build. Ask for them before you download: when one matches your copy, there is nothing new to fetch. Check a new file against them too, before you put it to use. If it doesn't match, a new build may have come out in between, so fetch both again before you suspect the file.
 	//
 	// Corresponds with GET /api/v1/database/checksum (the `DatabaseChecksum` operationId).
 	DatabaseChecksum(ctx context.Context, params *DatabaseChecksumParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadDatabase Download
 	//
-	// Redirects (`302`) to a time-limited link to the database file. The link only has to be valid when the download starts, so a long one isn't cut off when it expires.
+	// Sends you to the file: a `302` whose `Location` is a link to it, good
+	// for a short time. Follow the link at once (`curl -L`) and keep the
+	// file, never the link. A download that has started isn't cut off when
+	// the link runs out.
+	//
+	// For a file you fetch on a schedule, ask for its checksums first, and
+	// skip a file you already have.
 	//
 	// Corresponds with GET /api/v1/database/download (the `DownloadDatabase` operationId).
 	DownloadDatabase(ctx context.Context, params *DownloadDatabaseParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDownloads History
 	//
-	// Recent download attempts for this organization, newest first. Refusals are listed too, so a failed transfer can be accounted for.
+	// What your organization has fetched lately, newest first, refusals included. When a firewall stopped pulling its list or a license ran out, this is where it shows. Downloads from the console are in it too, and files we delivered to your storage. A request whose key was refused isn't, since nobody knows whose it was.
 	//
 	// Corresponds with GET /api/v1/database/downloads (the `ListDownloads` operationId).
 	ListDownloads(ctx context.Context, params *ListDownloadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDatabases List
 	//
-	// Every database this organization can see, licensed or not. `standing`
-	// says where its license stands: `licensed`, `expired`, or `unlicensed`
-	// for one never bought.
+	// Every database your organization can see, whether it has a license for it or not. `standing` says how you stand with each one: `licensed`, `expired` or `unlicensed`. The IDs that the other database calls take are in `versions`.
 	//
 	// Corresponds with GET /api/v1/database/list (the `ListDatabases` operationId).
 	ListDatabases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DatabaseMetadata Metadata
 	//
-	// Poll this to decide whether today's build is worth fetching: it carries
-	// `updated` and `entries` without downloading anything.
+	// Tells you about the current build without a download: `updated` is the
+	// day it was made, and `entries` is its number of rows. A monitor that
+	// compares `updated` with the day of your copy notices when the job that
+	// fetches it has stopped.
 	//
-	// No `format` parameter - one document describes every format the database
-	// is built in. Needs no license: it answers for every database `list`
-	// returns, whatever its `standing`.
+	// One answer covers every format the database is built in, so there is
+	// no `format` to send. It takes a key and no license: it answers for
+	// each database in your list.
 	//
 	// Corresponds with GET /api/v1/database/metadata (the `DatabaseMetadata` operationId).
 	DatabaseMetadata(ctx context.Context, params *DatabaseMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MyEntitlement Plan and usage
 	//
-	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's quota in its current window.
+	// Says which plan is behind your key, and how much of your
+	// organization's quota is used. `usage.requests` is how many lookups
+	// have counted so far, `usage.hard_limit` is the count they stop at, and
+	// at `usage.window_end` the count starts again. Ask before a large
+	// batch.
+	//
+	// Asking uses none of the quota, and any key of your organization will
+	// do, whatever its permissions.
 	//
 	// Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 	MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountListApikeys List
 	//
-	// Each key's metadata. A list never carries a secret, here or in the
-	// console: `reveal` reads one.
-	//
-	// `retrievable` says whether the secret could still be read back at all.
-	// A key issued before this product stored secrets recoverably was never
-	// kept, so `reveal` will refuse it permanently; rotating produces one
-	// that can be read.
-	//
-	// Needs the `apikeys.read` scope.
+	// Your organization's API keys, described and never shown: `reveal` reads one. The list is whole, newest first, with the revoked ones in it. `retrievable` is `false` for a revoked key and for one made before secrets were kept. Rotating a key of the second kind gives it a secret you can read. Takes the `apikeys.read` scope, which only an app we registered can hold.
 	//
 	// Corresponds with GET /api/v1/iam/apikeys (the `AccountListApikeys` operationId).
 	AccountListApikeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountCreateApikeyWithBody Create
 	//
-	// Creates a key and returns its secret.
+	// Makes an API key for your organization and answers with its secret,
+	// which is what your server sends. Put it somewhere safe at once, since
+	// reading it later takes `reveal` and a scope of its own.
 	//
-	// Store the secret now. Reading it back later takes `reveal` and the
-	// `apikeys.reveal` scope.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Say in `allowed_scopes` what the key is for: one made without any can
+	// neither look an address up nor download a database. Takes the
+	// `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2093,12 +2048,13 @@ type ClientInterface interface {
 
 	// AccountCreateApikey Create
 	//
-	// Creates a key and returns its secret.
+	// Makes an API key for your organization and answers with its secret,
+	// which is what your server sends. Put it somewhere safe at once, since
+	// reading it later takes `reveal` and a scope of its own.
 	//
-	// Store the secret now. Reading it back later takes `reveal` and the
-	// `apikeys.reveal` scope.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Say in `allowed_scopes` what the key is for: one made without any can
+	// neither look an address up nor download a database. Takes the
+	// `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2107,102 +2063,81 @@ type ClientInterface interface {
 
 	// AccountRevealApikey Reveal
 	//
-	// Returns an existing key's secret.
+	// Reads a key's secret back, for the day a server has lost it. It takes
+	// a scope of its own, `apikeys.reveal`, which `apikeys.manage` doesn't
+	// include: whoever reads a key can spend your quota. Only an app we
+	// registered can hold it.
 	//
-	// It needs the `apikeys.reveal` scope, which `apikeys.manage` doesn't
-	// include.
-	//
-	// Refused with `NOT_RETRIEVABLE` for a key issued before we kept secrets.
-	// Rotate that key instead.
-	//
-	// Needs the `apikeys.reveal` scope.
+	// A key that was revoked, or made before secrets were kept, answers
+	// `NOT_RETRIEVABLE`. Rotate one of the second kind and you can read the
+	// new secret.
 	//
 	// Corresponds with POST /api/v1/iam/apikeys/{id}/reveal (the `AccountRevealApikey` operationId).
 	AccountRevealApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountRevokeApikey Revoke
 	//
-	// Stops the key working. Revocation is soft: the key stays listed with a
-	// `revoked_at`, because the organization still owns whatever it did while
-	// it was alive.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Stops a key working, for good. It stays in the list with its `revoked_at`, so whatever it did while it was alive still has a name, and revoking it a second time does no harm. Takes the `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Corresponds with POST /api/v1/iam/apikeys/{id}/revoke (the `AccountRevokeApikey` operationId).
 	AccountRevokeApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountRotateApikey Rotate
 	//
-	// Replaces the secret behind a key, keeping its ID, name and settings.
-	// The previous secret stops working immediately. The new secret comes
-	// back in the answer, so this needs `apikeys.reveal` as well as
-	// `apikeys.manage`.
+	// Gives a key a new secret and answers with it. Its ID, name and
+	// settings stay, and the old secret stops working within seconds,
+	// wherever it is still in use. A revoked key can't be rotated.
+	//
+	// Takes `apikeys.manage`, and `apikeys.reveal` as well, since the answer
+	// holds the secret. Only an app we registered can hold them.
 	//
 	// Corresponds with POST /api/v1/iam/apikeys/{id}/rotate (the `AccountRotateApikey` operationId).
 	AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountIdentity Identity
 	//
-	// The identity behind this credential: what it is, the organization it is
-	// scoped to, and the scopes it currently holds.
+	// Says whom the token acts for: the person in `user`, the organization
+	// it is limited to, and in `scopes` what it may do right now, which
+	// shrinks when that person's role does. Takes the `account.read` scope,
+	// which only an app we registered can hold.
 	//
-	// `user` is the person the token acts for, and `credential.kind` reads
-	// `oauth`. An API key holds no account-management scope, so this
-	// endpoint answers a key with `403` rather than an identity.
-	//
-	// `scopes` is what the credential may do now, so a client can check
-	// before it calls.
-	//
-	// Needs the `account.read` scope.
+	// This one is for OAuth tokens. An API key gets a `403` here, so
+	// `credential.kind` always reads `oauth`.
 	//
 	// Corresponds with GET /api/v1/iam/identity (the `AccountIdentity` operationId).
 	AccountIdentity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountOrg Organization
 	//
-	// The organization this credential is scoped to.
-	//
-	// A credential belongs to one organization, so this takes no ID.
-	//
-	// Needs the `org.read` scope.
+	// The organization the token is limited to. A token belongs to one organization and no more, so there is no ID to send, and no other organization to ask about. Takes the `org.read` scope, which only an app we registered can hold.
 	//
 	// Corresponds with GET /api/v1/iam/org (the `AccountOrg` operationId).
 	AccountOrg(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AccountOrgMembers Members
 	//
-	// The members of the organization this credential is scoped to.
-	//
-	// Read-only. Members are invited by email from the console.
-	//
-	// Needs the `org.read` scope.
+	// Everybody in the organization the token is limited to, with their roles, whoever joined first at the top. Reading is all this does: people are invited, given roles and removed in the console. Takes the `org.read` scope, which only an app we registered can hold.
 	//
 	// Corresponds with GET /api/v1/iam/org/members (the `AccountOrgMembers` operationId).
 	AccountOrgMembers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupBatchWithBody Batch
 	//
-	// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-	// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-	// and comes back with exactly the fields that call would carry for your
-	// plan. Exact duplicates collapse to one entry and one lookup.
+	// Looks up as many as 1,000 addresses in one call, for a month of
+	// sign-ups or a log you are reading back. Each address counts as one
+	// lookup and gets the answer `GET /{ip}` would give it. One that is
+	// listed twice is looked up, and counted, once.
 	//
-	// Both maps in the answer are keyed by the string you sent, so nothing has
-	// to be lined up by position; the `ip` inside each result is the
-	// normalized form. An address that could not be answered sits in `errors`
-	// with the status and message the single lookup would have given, and
-	// never disturbs the others: a string that is not an address is a `400`
-	// there. A quota or overage cap reached part way through refuses each
-	// remaining entry, a `429` in `errors`, as the single lookup would.
+	// The answers are in `results` and the failures in `errors`, both keyed
+	// by the address as you wrote it, so one bad line never spoils the rest.
+	// Read `errors` as well: when the quota runs out part way, the call
+	// still says `200`, and each address it no longer covered is a `429` in
+	// there. A `429` for the whole call is the rate limit, and always has
+	// `Retry-After`.
 	//
-	// The call itself fails only for the reasons below, and a `429` on the
-	// call always carries `Retry-After`: the batch is admitted or refused
-	// whole by the rate limit, never per entry.
-	//
-	// A batch needs a paid plan: a key on the free plan is refused with `402`,
-	// unless the batch names one address,
-	// which is answered as `GET /{ip}` would answer it, under the same rate
-	// limit. The free plan looks up one address at a time.
+	// A batch needs a paid plan. On the free plan it is refused with a
+	// `402`, unless it holds a single address, which is answered like any
+	// lookup.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2211,27 +2146,21 @@ type ClientInterface interface {
 
 	// LookupBatch Batch
 	//
-	// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-	// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-	// and comes back with exactly the fields that call would carry for your
-	// plan. Exact duplicates collapse to one entry and one lookup.
+	// Looks up as many as 1,000 addresses in one call, for a month of
+	// sign-ups or a log you are reading back. Each address counts as one
+	// lookup and gets the answer `GET /{ip}` would give it. One that is
+	// listed twice is looked up, and counted, once.
 	//
-	// Both maps in the answer are keyed by the string you sent, so nothing has
-	// to be lined up by position; the `ip` inside each result is the
-	// normalized form. An address that could not be answered sits in `errors`
-	// with the status and message the single lookup would have given, and
-	// never disturbs the others: a string that is not an address is a `400`
-	// there. A quota or overage cap reached part way through refuses each
-	// remaining entry, a `429` in `errors`, as the single lookup would.
+	// The answers are in `results` and the failures in `errors`, both keyed
+	// by the address as you wrote it, so one bad line never spoils the rest.
+	// Read `errors` as well: when the quota runs out part way, the call
+	// still says `200`, and each address it no longer covered is a `429` in
+	// there. A `429` for the whole call is the rate limit, and always has
+	// `Retry-After`.
 	//
-	// The call itself fails only for the reasons below, and a `429` on the
-	// call always carries `Retry-After`: the batch is admitted or refused
-	// whole by the rate limit, never per entry.
-	//
-	// A batch needs a paid plan: a key on the free plan is refused with `402`,
-	// unless the batch names one address,
-	// which is answered as `GET /{ip}` would answer it, under the same rate
-	// limit. The free plan looks up one address at a time.
+	// A batch needs a paid plan. On the free plan it is refused with a
+	// `402`, unless it holds a single address, which is answered like any
+	// lookup.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2240,40 +2169,35 @@ type ClientInterface interface {
 
 	// LookupMyIP My IP
 	//
-	// Answers what is known about the address this request came from, which is
-	// the same answer `GET /{ip}` gives for that address: the presented key
-	// decides which fields come back, and the request counts against the same
-	// limits.
+	// Looks up the address your request comes from. On a server that is the
+	// server's own address, never your visitor's, so it finds the one to put
+	// on a key's allowed list, or shows what other sites see of your
+	// machine.
 	//
-	// The address is the one our edge observed, so a request through a proxy
-	// or a VPN reports the exit it left through rather than the machine that
-	// made it. That is usually the point of asking.
+	// Through a VPN or a proxy, it answers for the address the request comes
+	// out of, which makes it a quick way to test one. It counts against your
+	// quota like any other lookup.
 	//
 	// Corresponds with GET /myip (the `LookupMyIP` operationId).
 	LookupMyIP(ctx context.Context, params *LookupMyIPParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OauthAuthorize Authorize
 	//
-	// The browser entry point for the authorization-code flow. This is a
-	// redirect target, not something to call from code.
+	// Where you send a person's browser so that they can approve your app. Open
+	// it there, and never call it from code.
 	//
-	// Any client may sign in without registering first by using a Client ID
-	// Metadata Document: make `client_id` an https URL that serves your
-	// client's metadata as JSON, naming that same URL as its `client_id`,
-	// with `token_endpoint_auth_method` `none` and your `redirect_uris`. An
-	// https redirect URI must be on the same origin as the `client_id`; a
-	// loopback one (`http://127.0.0.1`, `http://[::1]`, `http://localhost`)
-	// matches on any port. Such a client is granted `apikeys.use` at most. A
-	// client registered at `/oauth/register` uses the `client_id` it was
-	// given and one of the `redirect_uris` it registered.
+	// `client_id` is one you registered or, with no registration at all, an
+	// `https` URL that serves your app's metadata as JSON: it names that same
+	// URL as its `client_id`, sets `token_endpoint_auth_method` to `none` and
+	// lists your `redirect_uris`. An `https` redirect has to share that URL's
+	// origin, and one on `127.0.0.1`, `[::1]` or `localhost` matches on any
+	// port. Such an app is granted `apikeys.use` at most.
 	//
-	// An unknown `client_id` or an unregistered `redirect_uri` is shown to the
-	// person and never redirected, because sending an error to an address we
-	// have not verified belongs to you is how an open redirector works. Any
-	// other error in the request is shown to the person too: anyone can make a
-	// client, so its `redirect_uri` is verified only as its own (RFC 9700
-	// section 4.11.2). Only the person's answer comes back to your
-	// `redirect_uri`: a `code`, or `error` `access_denied`, each with your
+	// Anything wrong with the request is shown to the person and never sent to
+	// the redirect address. Anybody can register an app, and an error that
+	// redirected by itself would let them send people from our address to a
+	// site of their own (RFC 9700, section 4.11.2). Only the person's answer
+	// comes back to it: a `code`, or `error` `access_denied`, each with your
 	// `state` and `iss`.
 	//
 	// Corresponds with GET /oauth/authorize (the `OauthAuthorize` operationId).
@@ -2281,11 +2205,15 @@ type ClientInterface interface {
 
 	// OauthDeviceAuthorizationWithBody Device authorization
 	//
-	// Starts the device flow. Show the `user_code` to the person and send them
-	// to `verification_uri`; `verification_uri_complete` has the code already
-	// embedded, which is what to open if you can open a browser at all.
+	// Starts a sign-in for a program that can't receive a redirect, such as a
+	// command line. Show the person the `user_code` and send them to
+	// `verification_uri`, or open `verification_uri_complete`, which has the
+	// code in it. Then ask `/oauth/token`, never more often than every
+	// `interval` seconds, until they have answered.
 	//
-	// Then poll `/oauth/token`, no faster than `interval` seconds.
+	// Only clients that we registered ourselves may do this, our own command
+	// line tool among them. Any other app is answered `unauthorized_client`,
+	// and signs people in at `/oauth/authorize`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2294,11 +2222,15 @@ type ClientInterface interface {
 
 	// OauthDeviceAuthorizationWithFormdataBody Device authorization
 	//
-	// Starts the device flow. Show the `user_code` to the person and send them
-	// to `verification_uri`; `verification_uri_complete` has the code already
-	// embedded, which is what to open if you can open a browser at all.
+	// Starts a sign-in for a program that can't receive a redirect, such as a
+	// command line. Show the person the `user_code` and send them to
+	// `verification_uri`, or open `verification_uri_complete`, which has the
+	// code in it. Then ask `/oauth/token`, never more often than every
+	// `interval` seconds, until they have answered.
 	//
-	// Then poll `/oauth/token`, no faster than `interval` seconds.
+	// Only clients that we registered ourselves may do this, our own command
+	// line tool among them. Any other app is answered `unauthorized_client`,
+	// and signs people in at `/oauth/authorize`.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -2307,25 +2239,24 @@ type ClientInterface interface {
 
 	// OauthRegisterWithBody Register
 	//
-	// RFC 7591 dynamic client registration, for a client that cannot use a
-	// Client ID Metadata Document. Post your client's metadata as JSON, then
-	// use the `client_id` in the answer at `/oauth/authorize` and
-	// `/oauth/token`. Nothing is kept until a person approves your client, so
-	// registering again costs nothing and leaves nothing to clean up.
+	// Registers an app that can't publish its metadata at a URL of its own
+	// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+	// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+	// approves the app, so registering twice does no harm.
 	//
-	// Each redirect URI must be https on a public host name, or http on a
-	// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-	// matches on any port. A custom URI scheme is refused: use a loopback
-	// redirect instead. So is a host on one of our own domains.
+	// A redirect address is `https` on a public host, or `http` on
+	// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+	// scheme is refused, and so is a host on one of our domains.
 	//
-	// `client_name` is shown to the person as your client's own claim, with
-	// where its redirect goes beside it. A name that renders blank, or mixes
-	// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-	// application.
+	// The person reads `client_name` as your own claim, beside the host you
+	// redirect to. One that is blank, has our name in it, or mixes Latin
+	// letters with Cyrillic or Greek, is shown as an unnamed application.
 	//
-	// The client is public whatever you ask for: `token_endpoint_auth_method`
-	// comes back `none`, there is no client secret, and every authorization
-	// proves itself with PKCE. It may be granted `apikeys.use` at most.
+	// There is no client secret, whatever you ask for:
+	// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+	// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+	// looks addresses up with the key the person picked, and the app never
+	// sees that key.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2334,25 +2265,24 @@ type ClientInterface interface {
 
 	// OauthRegister Register
 	//
-	// RFC 7591 dynamic client registration, for a client that cannot use a
-	// Client ID Metadata Document. Post your client's metadata as JSON, then
-	// use the `client_id` in the answer at `/oauth/authorize` and
-	// `/oauth/token`. Nothing is kept until a person approves your client, so
-	// registering again costs nothing and leaves nothing to clean up.
+	// Registers an app that can't publish its metadata at a URL of its own
+	// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+	// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+	// approves the app, so registering twice does no harm.
 	//
-	// Each redirect URI must be https on a public host name, or http on a
-	// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-	// matches on any port. A custom URI scheme is refused: use a loopback
-	// redirect instead. So is a host on one of our own domains.
+	// A redirect address is `https` on a public host, or `http` on
+	// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+	// scheme is refused, and so is a host on one of our domains.
 	//
-	// `client_name` is shown to the person as your client's own claim, with
-	// where its redirect goes beside it. A name that renders blank, or mixes
-	// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-	// application.
+	// The person reads `client_name` as your own claim, beside the host you
+	// redirect to. One that is blank, has our name in it, or mixes Latin
+	// letters with Cyrillic or Greek, is shown as an unnamed application.
 	//
-	// The client is public whatever you ask for: `token_endpoint_auth_method`
-	// comes back `none`, there is no client secret, and every authorization
-	// proves itself with PKCE. It may be granted `apikeys.use` at most.
+	// There is no client secret, whatever you ask for:
+	// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+	// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+	// looks addresses up with the key the person picked, and the app never
+	// sees that key.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2361,11 +2291,11 @@ type ClientInterface interface {
 
 	// OauthRevokeWithBody Revoke
 	//
-	// RFC 7009. Always answers 200, even for a token that was never valid, so
-	// it can't be used to test whether a token is live.
+	// Ends a token (RFC 7009). A refresh token takes the whole authorization
+	// with it, access tokens too, while an access token ends alone.
 	//
-	// Revoking a refresh token ends the whole authorization and takes its
-	// access tokens with it. Revoking an access token affects only that token.
+	// The answer is `200` for any token, real or not, so that nobody can use
+	// this call to learn which ones are alive.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2374,11 +2304,11 @@ type ClientInterface interface {
 
 	// OauthRevokeWithFormdataBody Revoke
 	//
-	// RFC 7009. Always answers 200, even for a token that was never valid, so
-	// it can't be used to test whether a token is live.
+	// Ends a token (RFC 7009). A refresh token takes the whole authorization
+	// with it, access tokens too, while an access token ends alone.
 	//
-	// Revoking a refresh token ends the whole authorization and takes its
-	// access tokens with it. Revoking an access token affects only that token.
+	// The answer is `200` for any token, real or not, so that nobody can use
+	// this call to learn which ones are alive.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -2387,23 +2317,20 @@ type ClientInterface interface {
 
 	// OauthTokenWithBody Token
 	//
-	// Issues tokens for three grant types: a device code, an authorization
-	// code and a refresh token.
+	// Trades a device code, an authorization code or a refresh token for an
+	// access token, with a new refresh token beside it.
 	//
-	// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-	// authorization. Until the person approves it answers
-	// `authorization_pending`; poll faster than `interval` and it answers
-	// `slow_down`, which means widen your interval and keep it widened.
+	// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+	// `authorization_pending` until the person has decided, and `slow_down`
+	// when you ask too often: wait longer from then on.
 	//
-	// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-	// `code_verifier` matching the challenge you sent and the same
-	// `redirect_uri`. A code works once: presenting it again also revokes
-	// what the first exchange issued.
+	// An authorization code goes with its `code_verifier` and the same
+	// `redirect_uri`. It works once, and the first try spends it even when the
+	// verifier is wrong. A second use also ends what the first one got.
 	//
-	// `refresh_token` exchanges a refresh token. The presented token is
-	// consumed whatever happens next, so store the new one before using it.
-	// Presenting a consumed refresh token again ends the whole authorization,
-	// since it means the token was copied.
+	// A refresh token works once as well, so store the new one before you do
+	// anything else. One that comes back after it was spent is refused, and can
+	// end the whole authorization, since somebody may have copied it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2412,23 +2339,20 @@ type ClientInterface interface {
 
 	// OauthTokenWithFormdataBody Token
 	//
-	// Issues tokens for three grant types: a device code, an authorization
-	// code and a refresh token.
+	// Trades a device code, an authorization code or a refresh token for an
+	// access token, with a new refresh token beside it.
 	//
-	// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-	// authorization. Until the person approves it answers
-	// `authorization_pending`; poll faster than `interval` and it answers
-	// `slow_down`, which means widen your interval and keep it widened.
+	// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+	// `authorization_pending` until the person has decided, and `slow_down`
+	// when you ask too often: wait longer from then on.
 	//
-	// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-	// `code_verifier` matching the challenge you sent and the same
-	// `redirect_uri`. A code works once: presenting it again also revokes
-	// what the first exchange issued.
+	// An authorization code goes with its `code_verifier` and the same
+	// `redirect_uri`. It works once, and the first try spends it even when the
+	// verifier is wrong. A second use also ends what the first one got.
 	//
-	// `refresh_token` exchanges a refresh token. The presented token is
-	// consumed whatever happens next, so store the new one before using it.
-	// Presenting a consumed refresh token again ends the whole authorization,
-	// since it means the token was copied.
+	// A refresh token works once as well, so store the new one before you do
+	// anything else. One that comes back after it was spent is refused, and can
+	// end the whole authorization, since somebody may have copied it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -2437,11 +2361,18 @@ type ClientInterface interface {
 
 	// LookupIP Lookup
 	//
-	// Answers what is known about a single IPv4 or IPv6 address. Which fields
-	// come back is decided by the presented key: on the free plan `ip`,
-	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-	// `location` and `asn`, on a paid plan its field tier's fields, each
-	// until its organization's quota is used.
+	// Says what an IP address hides behind: a VPN, Tor, a proxy, a privacy
+	// relay, a server, or nothing. What to do about it is up to you, and it
+	// changes with the moment: the same VPN is nothing on a public page and
+	// a reason to ask for an email code at a sign-up.
+	//
+	// Read `is_relay` first, then `is_tor` and `is_vpn`, then the proxy
+	// flags, and `is_hosting` last. Many relay addresses look like a
+	// server's as well, so a rule on servers that comes first refuses iPhone
+	// users.
+	//
+	// Your plan decides which fields come back. An answer takes one lookup
+	// from your organization's quota, and an error takes none.
 	//
 	// Corresponds with GET /{ip} (the `LookupIP` operationId).
 	LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2449,12 +2380,12 @@ type ClientInterface interface {
 
 // OauthMetadata Discovery
 //
-// RFC 8414 authorization server metadata: the endpoints, the grant types
-// and the scopes this server supports.
+// Where this server's endpoints are, which grants it takes and which
+// scopes it knows, as RFC 8414 lays out. Read it when your app starts, so
+// that no address is written into your code.
 //
-// Read this rather than hardcoding endpoints. It is also served at
-// `/.well-known/openid-configuration`, identically, because several
-// clients probe that path first.
+// `/.well-known/openid-configuration` answers the same, for clients that
+// look there first.
 //
 // Corresponds with GET /.well-known/oauth-authorization-server (the `OauthMetadata` operationId).
 func (c *Client) OauthMetadata(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2471,7 +2402,7 @@ func (c *Client) OauthMetadata(ctx context.Context, reqEditors ...RequestEditorF
 
 // DatabaseChecksum Checksums
 //
-// Checksums for one published file, so a download can be verified after it lands.
+// The digests of one file of the current build. Ask for them before you download: when one matches your copy, there is nothing new to fetch. Check a new file against them too, before you put it to use. If it doesn't match, a new build may have come out in between, so fetch both again before you suspect the file.
 //
 // Corresponds with GET /api/v1/database/checksum (the `DatabaseChecksum` operationId).
 func (c *Client) DatabaseChecksum(ctx context.Context, params *DatabaseChecksumParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2488,7 +2419,13 @@ func (c *Client) DatabaseChecksum(ctx context.Context, params *DatabaseChecksumP
 
 // DownloadDatabase Download
 //
-// Redirects (`302`) to a time-limited link to the database file. The link only has to be valid when the download starts, so a long one isn't cut off when it expires.
+// Sends you to the file: a `302` whose `Location` is a link to it, good
+// for a short time. Follow the link at once (`curl -L`) and keep the
+// file, never the link. A download that has started isn't cut off when
+// the link runs out.
+//
+// For a file you fetch on a schedule, ask for its checksums first, and
+// skip a file you already have.
 //
 // Corresponds with GET /api/v1/database/download (the `DownloadDatabase` operationId).
 func (c *Client) DownloadDatabase(ctx context.Context, params *DownloadDatabaseParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2505,7 +2442,7 @@ func (c *Client) DownloadDatabase(ctx context.Context, params *DownloadDatabaseP
 
 // ListDownloads History
 //
-// Recent download attempts for this organization, newest first. Refusals are listed too, so a failed transfer can be accounted for.
+// What your organization has fetched lately, newest first, refusals included. When a firewall stopped pulling its list or a license ran out, this is where it shows. Downloads from the console are in it too, and files we delivered to your storage. A request whose key was refused isn't, since nobody knows whose it was.
 //
 // Corresponds with GET /api/v1/database/downloads (the `ListDownloads` operationId).
 func (c *Client) ListDownloads(ctx context.Context, params *ListDownloadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2522,9 +2459,7 @@ func (c *Client) ListDownloads(ctx context.Context, params *ListDownloadsParams,
 
 // ListDatabases List
 //
-// Every database this organization can see, licensed or not. `standing`
-// says where its license stands: `licensed`, `expired`, or `unlicensed`
-// for one never bought.
+// Every database your organization can see, whether it has a license for it or not. `standing` says how you stand with each one: `licensed`, `expired` or `unlicensed`. The IDs that the other database calls take are in `versions`.
 //
 // Corresponds with GET /api/v1/database/list (the `ListDatabases` operationId).
 func (c *Client) ListDatabases(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2541,12 +2476,14 @@ func (c *Client) ListDatabases(ctx context.Context, reqEditors ...RequestEditorF
 
 // DatabaseMetadata Metadata
 //
-// Poll this to decide whether today's build is worth fetching: it carries
-// `updated` and `entries` without downloading anything.
+// Tells you about the current build without a download: `updated` is the
+// day it was made, and `entries` is its number of rows. A monitor that
+// compares `updated` with the day of your copy notices when the job that
+// fetches it has stopped.
 //
-// No `format` parameter - one document describes every format the database
-// is built in. Needs no license: it answers for every database `list`
-// returns, whatever its `standing`.
+// One answer covers every format the database is built in, so there is
+// no `format` to send. It takes a key and no license: it answers for
+// each database in your list.
 //
 // Corresponds with GET /api/v1/database/metadata (the `DatabaseMetadata` operationId).
 func (c *Client) DatabaseMetadata(ctx context.Context, params *DatabaseMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2563,8 +2500,14 @@ func (c *Client) DatabaseMetadata(ctx context.Context, params *DatabaseMetadataP
 
 // MyEntitlement Plan and usage
 //
-// Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's quota in its current window.
+// Says which plan is behind your key, and how much of your
+// organization's quota is used. `usage.requests` is how many lookups
+// have counted so far, `usage.hard_limit` is the count they stop at, and
+// at `usage.window_end` the count starts again. Ask before a large
+// batch.
+//
+// Asking uses none of the quota, and any key of your organization will
+// do, whatever its permissions.
 //
 // Corresponds with GET /api/v1/entitlement (the `MyEntitlement` operationId).
 func (c *Client) MyEntitlement(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2581,15 +2524,7 @@ func (c *Client) MyEntitlement(ctx context.Context, reqEditors ...RequestEditorF
 
 // AccountListApikeys List
 //
-// Each key's metadata. A list never carries a secret, here or in the
-// console: `reveal` reads one.
-//
-// `retrievable` says whether the secret could still be read back at all.
-// A key issued before this product stored secrets recoverably was never
-// kept, so `reveal` will refuse it permanently; rotating produces one
-// that can be read.
-//
-// Needs the `apikeys.read` scope.
+// Your organization's API keys, described and never shown: `reveal` reads one. The list is whole, newest first, with the revoked ones in it. `retrievable` is `false` for a revoked key and for one made before secrets were kept. Rotating a key of the second kind gives it a secret you can read. Takes the `apikeys.read` scope, which only an app we registered can hold.
 //
 // Corresponds with GET /api/v1/iam/apikeys (the `AccountListApikeys` operationId).
 func (c *Client) AccountListApikeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2606,12 +2541,13 @@ func (c *Client) AccountListApikeys(ctx context.Context, reqEditors ...RequestEd
 
 // AccountCreateApikeyWithBody Create
 //
-// Creates a key and returns its secret.
+// Makes an API key for your organization and answers with its secret,
+// which is what your server sends. Put it somewhere safe at once, since
+// reading it later takes `reveal` and a scope of its own.
 //
-// Store the secret now. Reading it back later takes `reveal` and the
-// `apikeys.reveal` scope.
-//
-// Needs the `apikeys.manage` scope.
+// Say in `allowed_scopes` what the key is for: one made without any can
+// neither look an address up nor download a database. Takes the
+// `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2630,12 +2566,13 @@ func (c *Client) AccountCreateApikeyWithBody(ctx context.Context, contentType st
 
 // AccountCreateApikey Create
 //
-// Creates a key and returns its secret.
+// Makes an API key for your organization and answers with its secret,
+// which is what your server sends. Put it somewhere safe at once, since
+// reading it later takes `reveal` and a scope of its own.
 //
-// Store the secret now. Reading it back later takes `reveal` and the
-// `apikeys.reveal` scope.
-//
-// Needs the `apikeys.manage` scope.
+// Say in `allowed_scopes` what the key is for: one made without any can
+// neither look an address up nor download a database. Takes the
+// `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2654,15 +2591,14 @@ func (c *Client) AccountCreateApikey(ctx context.Context, body AccountCreateApik
 
 // AccountRevealApikey Reveal
 //
-// Returns an existing key's secret.
+// Reads a key's secret back, for the day a server has lost it. It takes
+// a scope of its own, `apikeys.reveal`, which `apikeys.manage` doesn't
+// include: whoever reads a key can spend your quota. Only an app we
+// registered can hold it.
 //
-// It needs the `apikeys.reveal` scope, which `apikeys.manage` doesn't
-// include.
-//
-// Refused with `NOT_RETRIEVABLE` for a key issued before we kept secrets.
-// Rotate that key instead.
-//
-// Needs the `apikeys.reveal` scope.
+// A key that was revoked, or made before secrets were kept, answers
+// `NOT_RETRIEVABLE`. Rotate one of the second kind and you can read the
+// new secret.
 //
 // Corresponds with POST /api/v1/iam/apikeys/{id}/reveal (the `AccountRevealApikey` operationId).
 func (c *Client) AccountRevealApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2679,11 +2615,7 @@ func (c *Client) AccountRevealApikey(ctx context.Context, id ApikeyIDParam, reqE
 
 // AccountRevokeApikey Revoke
 //
-// Stops the key working. Revocation is soft: the key stays listed with a
-// `revoked_at`, because the organization still owns whatever it did while
-// it was alive.
-//
-// Needs the `apikeys.manage` scope.
+// Stops a key working, for good. It stays in the list with its `revoked_at`, so whatever it did while it was alive still has a name, and revoking it a second time does no harm. Takes the `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Corresponds with POST /api/v1/iam/apikeys/{id}/revoke (the `AccountRevokeApikey` operationId).
 func (c *Client) AccountRevokeApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2700,10 +2632,12 @@ func (c *Client) AccountRevokeApikey(ctx context.Context, id ApikeyIDParam, reqE
 
 // AccountRotateApikey Rotate
 //
-// Replaces the secret behind a key, keeping its ID, name and settings.
-// The previous secret stops working immediately. The new secret comes
-// back in the answer, so this needs `apikeys.reveal` as well as
-// `apikeys.manage`.
+// Gives a key a new secret and answers with it. Its ID, name and
+// settings stay, and the old secret stops working within seconds,
+// wherever it is still in use. A revoked key can't be rotated.
+//
+// Takes `apikeys.manage`, and `apikeys.reveal` as well, since the answer
+// holds the secret. Only an app we registered can hold them.
 //
 // Corresponds with POST /api/v1/iam/apikeys/{id}/rotate (the `AccountRotateApikey` operationId).
 func (c *Client) AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2720,17 +2654,13 @@ func (c *Client) AccountRotateApikey(ctx context.Context, id ApikeyIDParam, reqE
 
 // AccountIdentity Identity
 //
-// The identity behind this credential: what it is, the organization it is
-// scoped to, and the scopes it currently holds.
+// Says whom the token acts for: the person in `user`, the organization
+// it is limited to, and in `scopes` what it may do right now, which
+// shrinks when that person's role does. Takes the `account.read` scope,
+// which only an app we registered can hold.
 //
-// `user` is the person the token acts for, and `credential.kind` reads
-// `oauth`. An API key holds no account-management scope, so this
-// endpoint answers a key with `403` rather than an identity.
-//
-// `scopes` is what the credential may do now, so a client can check
-// before it calls.
-//
-// Needs the `account.read` scope.
+// This one is for OAuth tokens. An API key gets a `403` here, so
+// `credential.kind` always reads `oauth`.
 //
 // Corresponds with GET /api/v1/iam/identity (the `AccountIdentity` operationId).
 func (c *Client) AccountIdentity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2747,11 +2677,7 @@ func (c *Client) AccountIdentity(ctx context.Context, reqEditors ...RequestEdito
 
 // AccountOrg Organization
 //
-// The organization this credential is scoped to.
-//
-// A credential belongs to one organization, so this takes no ID.
-//
-// Needs the `org.read` scope.
+// The organization the token is limited to. A token belongs to one organization and no more, so there is no ID to send, and no other organization to ask about. Takes the `org.read` scope, which only an app we registered can hold.
 //
 // Corresponds with GET /api/v1/iam/org (the `AccountOrg` operationId).
 func (c *Client) AccountOrg(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2768,11 +2694,7 @@ func (c *Client) AccountOrg(ctx context.Context, reqEditors ...RequestEditorFn) 
 
 // AccountOrgMembers Members
 //
-// The members of the organization this credential is scoped to.
-//
-// Read-only. Members are invited by email from the console.
-//
-// Needs the `org.read` scope.
+// Everybody in the organization the token is limited to, with their roles, whoever joined first at the top. Reading is all this does: people are invited, given roles and removed in the console. Takes the `org.read` scope, which only an app we registered can hold.
 //
 // Corresponds with GET /api/v1/iam/org/members (the `AccountOrgMembers` operationId).
 func (c *Client) AccountOrgMembers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2789,27 +2711,21 @@ func (c *Client) AccountOrgMembers(ctx context.Context, reqEditors ...RequestEdi
 
 // LookupBatchWithBody Batch
 //
-// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-// and comes back with exactly the fields that call would carry for your
-// plan. Exact duplicates collapse to one entry and one lookup.
+// Looks up as many as 1,000 addresses in one call, for a month of
+// sign-ups or a log you are reading back. Each address counts as one
+// lookup and gets the answer `GET /{ip}` would give it. One that is
+// listed twice is looked up, and counted, once.
 //
-// Both maps in the answer are keyed by the string you sent, so nothing has
-// to be lined up by position; the `ip` inside each result is the
-// normalized form. An address that could not be answered sits in `errors`
-// with the status and message the single lookup would have given, and
-// never disturbs the others: a string that is not an address is a `400`
-// there. A quota or overage cap reached part way through refuses each
-// remaining entry, a `429` in `errors`, as the single lookup would.
+// The answers are in `results` and the failures in `errors`, both keyed
+// by the address as you wrote it, so one bad line never spoils the rest.
+// Read `errors` as well: when the quota runs out part way, the call
+// still says `200`, and each address it no longer covered is a `429` in
+// there. A `429` for the whole call is the rate limit, and always has
+// `Retry-After`.
 //
-// The call itself fails only for the reasons below, and a `429` on the
-// call always carries `Retry-After`: the batch is admitted or refused
-// whole by the rate limit, never per entry.
-//
-// A batch needs a paid plan: a key on the free plan is refused with `402`,
-// unless the batch names one address,
-// which is answered as `GET /{ip}` would answer it, under the same rate
-// limit. The free plan looks up one address at a time.
+// A batch needs a paid plan. On the free plan it is refused with a
+// `402`, unless it holds a single address, which is answered like any
+// lookup.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2828,27 +2744,21 @@ func (c *Client) LookupBatchWithBody(ctx context.Context, contentType string, bo
 
 // LookupBatch Batch
 //
-// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-// and comes back with exactly the fields that call would carry for your
-// plan. Exact duplicates collapse to one entry and one lookup.
+// Looks up as many as 1,000 addresses in one call, for a month of
+// sign-ups or a log you are reading back. Each address counts as one
+// lookup and gets the answer `GET /{ip}` would give it. One that is
+// listed twice is looked up, and counted, once.
 //
-// Both maps in the answer are keyed by the string you sent, so nothing has
-// to be lined up by position; the `ip` inside each result is the
-// normalized form. An address that could not be answered sits in `errors`
-// with the status and message the single lookup would have given, and
-// never disturbs the others: a string that is not an address is a `400`
-// there. A quota or overage cap reached part way through refuses each
-// remaining entry, a `429` in `errors`, as the single lookup would.
+// The answers are in `results` and the failures in `errors`, both keyed
+// by the address as you wrote it, so one bad line never spoils the rest.
+// Read `errors` as well: when the quota runs out part way, the call
+// still says `200`, and each address it no longer covered is a `429` in
+// there. A `429` for the whole call is the rate limit, and always has
+// `Retry-After`.
 //
-// The call itself fails only for the reasons below, and a `429` on the
-// call always carries `Retry-After`: the batch is admitted or refused
-// whole by the rate limit, never per entry.
-//
-// A batch needs a paid plan: a key on the free plan is refused with `402`,
-// unless the batch names one address,
-// which is answered as `GET /{ip}` would answer it, under the same rate
-// limit. The free plan looks up one address at a time.
+// A batch needs a paid plan. On the free plan it is refused with a
+// `402`, unless it holds a single address, which is answered like any
+// lookup.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2867,14 +2777,14 @@ func (c *Client) LookupBatch(ctx context.Context, body LookupBatchJSONRequestBod
 
 // LookupMyIP My IP
 //
-// Answers what is known about the address this request came from, which is
-// the same answer `GET /{ip}` gives for that address: the presented key
-// decides which fields come back, and the request counts against the same
-// limits.
+// Looks up the address your request comes from. On a server that is the
+// server's own address, never your visitor's, so it finds the one to put
+// on a key's allowed list, or shows what other sites see of your
+// machine.
 //
-// The address is the one our edge observed, so a request through a proxy
-// or a VPN reports the exit it left through rather than the machine that
-// made it. That is usually the point of asking.
+// Through a VPN or a proxy, it answers for the address the request comes
+// out of, which makes it a quick way to test one. It counts against your
+// quota like any other lookup.
 //
 // Corresponds with GET /myip (the `LookupMyIP` operationId).
 func (c *Client) LookupMyIP(ctx context.Context, params *LookupMyIPParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2891,26 +2801,21 @@ func (c *Client) LookupMyIP(ctx context.Context, params *LookupMyIPParams, reqEd
 
 // OauthAuthorize Authorize
 //
-// The browser entry point for the authorization-code flow. This is a
-// redirect target, not something to call from code.
+// Where you send a person's browser so that they can approve your app. Open
+// it there, and never call it from code.
 //
-// Any client may sign in without registering first by using a Client ID
-// Metadata Document: make `client_id` an https URL that serves your
-// client's metadata as JSON, naming that same URL as its `client_id`,
-// with `token_endpoint_auth_method` `none` and your `redirect_uris`. An
-// https redirect URI must be on the same origin as the `client_id`; a
-// loopback one (`http://127.0.0.1`, `http://[::1]`, `http://localhost`)
-// matches on any port. Such a client is granted `apikeys.use` at most. A
-// client registered at `/oauth/register` uses the `client_id` it was
-// given and one of the `redirect_uris` it registered.
+// `client_id` is one you registered or, with no registration at all, an
+// `https` URL that serves your app's metadata as JSON: it names that same
+// URL as its `client_id`, sets `token_endpoint_auth_method` to `none` and
+// lists your `redirect_uris`. An `https` redirect has to share that URL's
+// origin, and one on `127.0.0.1`, `[::1]` or `localhost` matches on any
+// port. Such an app is granted `apikeys.use` at most.
 //
-// An unknown `client_id` or an unregistered `redirect_uri` is shown to the
-// person and never redirected, because sending an error to an address we
-// have not verified belongs to you is how an open redirector works. Any
-// other error in the request is shown to the person too: anyone can make a
-// client, so its `redirect_uri` is verified only as its own (RFC 9700
-// section 4.11.2). Only the person's answer comes back to your
-// `redirect_uri`: a `code`, or `error` `access_denied`, each with your
+// Anything wrong with the request is shown to the person and never sent to
+// the redirect address. Anybody can register an app, and an error that
+// redirected by itself would let them send people from our address to a
+// site of their own (RFC 9700, section 4.11.2). Only the person's answer
+// comes back to it: a `code`, or `error` `access_denied`, each with your
 // `state` and `iss`.
 //
 // Corresponds with GET /oauth/authorize (the `OauthAuthorize` operationId).
@@ -2928,11 +2833,15 @@ func (c *Client) OauthAuthorize(ctx context.Context, params *OauthAuthorizeParam
 
 // OauthDeviceAuthorizationWithBody Device authorization
 //
-// Starts the device flow. Show the `user_code` to the person and send them
-// to `verification_uri`; `verification_uri_complete` has the code already
-// embedded, which is what to open if you can open a browser at all.
+// Starts a sign-in for a program that can't receive a redirect, such as a
+// command line. Show the person the `user_code` and send them to
+// `verification_uri`, or open `verification_uri_complete`, which has the
+// code in it. Then ask `/oauth/token`, never more often than every
+// `interval` seconds, until they have answered.
 //
-// Then poll `/oauth/token`, no faster than `interval` seconds.
+// Only clients that we registered ourselves may do this, our own command
+// line tool among them. Any other app is answered `unauthorized_client`,
+// and signs people in at `/oauth/authorize`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2951,11 +2860,15 @@ func (c *Client) OauthDeviceAuthorizationWithBody(ctx context.Context, contentTy
 
 // OauthDeviceAuthorizationWithFormdataBody Device authorization
 //
-// Starts the device flow. Show the `user_code` to the person and send them
-// to `verification_uri`; `verification_uri_complete` has the code already
-// embedded, which is what to open if you can open a browser at all.
+// Starts a sign-in for a program that can't receive a redirect, such as a
+// command line. Show the person the `user_code` and send them to
+// `verification_uri`, or open `verification_uri_complete`, which has the
+// code in it. Then ask `/oauth/token`, never more often than every
+// `interval` seconds, until they have answered.
 //
-// Then poll `/oauth/token`, no faster than `interval` seconds.
+// Only clients that we registered ourselves may do this, our own command
+// line tool among them. Any other app is answered `unauthorized_client`,
+// and signs people in at `/oauth/authorize`.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -2974,25 +2887,24 @@ func (c *Client) OauthDeviceAuthorizationWithFormdataBody(ctx context.Context, b
 
 // OauthRegisterWithBody Register
 //
-// RFC 7591 dynamic client registration, for a client that cannot use a
-// Client ID Metadata Document. Post your client's metadata as JSON, then
-// use the `client_id` in the answer at `/oauth/authorize` and
-// `/oauth/token`. Nothing is kept until a person approves your client, so
-// registering again costs nothing and leaves nothing to clean up.
+// Registers an app that can't publish its metadata at a URL of its own
+// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+// approves the app, so registering twice does no harm.
 //
-// Each redirect URI must be https on a public host name, or http on a
-// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-// matches on any port. A custom URI scheme is refused: use a loopback
-// redirect instead. So is a host on one of our own domains.
+// A redirect address is `https` on a public host, or `http` on
+// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+// scheme is refused, and so is a host on one of our domains.
 //
-// `client_name` is shown to the person as your client's own claim, with
-// where its redirect goes beside it. A name that renders blank, or mixes
-// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-// application.
+// The person reads `client_name` as your own claim, beside the host you
+// redirect to. One that is blank, has our name in it, or mixes Latin
+// letters with Cyrillic or Greek, is shown as an unnamed application.
 //
-// The client is public whatever you ask for: `token_endpoint_auth_method`
-// comes back `none`, there is no client secret, and every authorization
-// proves itself with PKCE. It may be granted `apikeys.use` at most.
+// There is no client secret, whatever you ask for:
+// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+// looks addresses up with the key the person picked, and the app never
+// sees that key.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3011,25 +2923,24 @@ func (c *Client) OauthRegisterWithBody(ctx context.Context, contentType string, 
 
 // OauthRegister Register
 //
-// RFC 7591 dynamic client registration, for a client that cannot use a
-// Client ID Metadata Document. Post your client's metadata as JSON, then
-// use the `client_id` in the answer at `/oauth/authorize` and
-// `/oauth/token`. Nothing is kept until a person approves your client, so
-// registering again costs nothing and leaves nothing to clean up.
+// Registers an app that can't publish its metadata at a URL of its own
+// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+// approves the app, so registering twice does no harm.
 //
-// Each redirect URI must be https on a public host name, or http on a
-// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-// matches on any port. A custom URI scheme is refused: use a loopback
-// redirect instead. So is a host on one of our own domains.
+// A redirect address is `https` on a public host, or `http` on
+// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+// scheme is refused, and so is a host on one of our domains.
 //
-// `client_name` is shown to the person as your client's own claim, with
-// where its redirect goes beside it. A name that renders blank, or mixes
-// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-// application.
+// The person reads `client_name` as your own claim, beside the host you
+// redirect to. One that is blank, has our name in it, or mixes Latin
+// letters with Cyrillic or Greek, is shown as an unnamed application.
 //
-// The client is public whatever you ask for: `token_endpoint_auth_method`
-// comes back `none`, there is no client secret, and every authorization
-// proves itself with PKCE. It may be granted `apikeys.use` at most.
+// There is no client secret, whatever you ask for:
+// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+// looks addresses up with the key the person picked, and the app never
+// sees that key.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3048,11 +2959,11 @@ func (c *Client) OauthRegister(ctx context.Context, body OauthRegisterJSONReques
 
 // OauthRevokeWithBody Revoke
 //
-// RFC 7009. Always answers 200, even for a token that was never valid, so
-// it can't be used to test whether a token is live.
+// Ends a token (RFC 7009). A refresh token takes the whole authorization
+// with it, access tokens too, while an access token ends alone.
 //
-// Revoking a refresh token ends the whole authorization and takes its
-// access tokens with it. Revoking an access token affects only that token.
+// The answer is `200` for any token, real or not, so that nobody can use
+// this call to learn which ones are alive.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3071,11 +2982,11 @@ func (c *Client) OauthRevokeWithBody(ctx context.Context, contentType string, bo
 
 // OauthRevokeWithFormdataBody Revoke
 //
-// RFC 7009. Always answers 200, even for a token that was never valid, so
-// it can't be used to test whether a token is live.
+// Ends a token (RFC 7009). A refresh token takes the whole authorization
+// with it, access tokens too, while an access token ends alone.
 //
-// Revoking a refresh token ends the whole authorization and takes its
-// access tokens with it. Revoking an access token affects only that token.
+// The answer is `200` for any token, real or not, so that nobody can use
+// this call to learn which ones are alive.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -3094,23 +3005,20 @@ func (c *Client) OauthRevokeWithFormdataBody(ctx context.Context, body OauthRevo
 
 // OauthTokenWithBody Token
 //
-// Issues tokens for three grant types: a device code, an authorization
-// code and a refresh token.
+// Trades a device code, an authorization code or a refresh token for an
+// access token, with a new refresh token beside it.
 //
-// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-// authorization. Until the person approves it answers
-// `authorization_pending`; poll faster than `interval` and it answers
-// `slow_down`, which means widen your interval and keep it widened.
+// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+// `authorization_pending` until the person has decided, and `slow_down`
+// when you ask too often: wait longer from then on.
 //
-// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-// `code_verifier` matching the challenge you sent and the same
-// `redirect_uri`. A code works once: presenting it again also revokes
-// what the first exchange issued.
+// An authorization code goes with its `code_verifier` and the same
+// `redirect_uri`. It works once, and the first try spends it even when the
+// verifier is wrong. A second use also ends what the first one got.
 //
-// `refresh_token` exchanges a refresh token. The presented token is
-// consumed whatever happens next, so store the new one before using it.
-// Presenting a consumed refresh token again ends the whole authorization,
-// since it means the token was copied.
+// A refresh token works once as well, so store the new one before you do
+// anything else. One that comes back after it was spent is refused, and can
+// end the whole authorization, since somebody may have copied it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3129,23 +3037,20 @@ func (c *Client) OauthTokenWithBody(ctx context.Context, contentType string, bod
 
 // OauthTokenWithFormdataBody Token
 //
-// Issues tokens for three grant types: a device code, an authorization
-// code and a refresh token.
+// Trades a device code, an authorization code or a refresh token for an
+// access token, with a new refresh token beside it.
 //
-// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-// authorization. Until the person approves it answers
-// `authorization_pending`; poll faster than `interval` and it answers
-// `slow_down`, which means widen your interval and keep it widened.
+// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+// `authorization_pending` until the person has decided, and `slow_down`
+// when you ask too often: wait longer from then on.
 //
-// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-// `code_verifier` matching the challenge you sent and the same
-// `redirect_uri`. A code works once: presenting it again also revokes
-// what the first exchange issued.
+// An authorization code goes with its `code_verifier` and the same
+// `redirect_uri`. It works once, and the first try spends it even when the
+// verifier is wrong. A second use also ends what the first one got.
 //
-// `refresh_token` exchanges a refresh token. The presented token is
-// consumed whatever happens next, so store the new one before using it.
-// Presenting a consumed refresh token again ends the whole authorization,
-// since it means the token was copied.
+// A refresh token works once as well, so store the new one before you do
+// anything else. One that comes back after it was spent is refused, and can
+// end the whole authorization, since somebody may have copied it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -3164,11 +3069,18 @@ func (c *Client) OauthTokenWithFormdataBody(ctx context.Context, body OauthToken
 
 // LookupIP Lookup
 //
-// Answers what is known about a single IPv4 or IPv6 address. Which fields
-// come back is decided by the presented key: on the free plan `ip`,
-// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-// `location` and `asn`, on a paid plan its field tier's fields, each
-// until its organization's quota is used.
+// Says what an IP address hides behind: a VPN, Tor, a proxy, a privacy
+// relay, a server, or nothing. What to do about it is up to you, and it
+// changes with the moment: the same VPN is nothing on a public page and
+// a reason to ask for an email code at a sign-up.
+//
+// Read `is_relay` first, then `is_tor` and `is_vpn`, then the proxy
+// flags, and `is_hosting` last. Many relay addresses look like a
+// server's as well, so a rule on servers that comes first refuses iPhone
+// users.
+//
+// Your plan decides which fields come back. An answer takes one lookup
+// from your organization's quota, and an error takes none.
 //
 // Corresponds with GET /{ip} (the `LookupIP` operationId).
 func (c *Client) LookupIP(ctx context.Context, ip string, params *LookupIPParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4225,12 +4137,12 @@ type ClientWithResponsesInterface interface {
 
 	// OauthMetadataWithResponse Discovery
 	//
-	// RFC 8414 authorization server metadata: the endpoints, the grant types
-	// and the scopes this server supports.
+	// Where this server's endpoints are, which grants it takes and which
+	// scopes it knows, as RFC 8414 lays out. Read it when your app starts, so
+	// that no address is written into your code.
 	//
-	// Read this rather than hardcoding endpoints. It is also served at
-	// `/.well-known/openid-configuration`, identically, because several
-	// clients probe that path first.
+	// `/.well-known/openid-configuration` answers the same, for clients that
+	// look there first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4239,7 +4151,7 @@ type ClientWithResponsesInterface interface {
 
 	// DatabaseChecksumWithResponse Checksums
 	//
-	// Checksums for one published file, so a download can be verified after it lands.
+	// The digests of one file of the current build. Ask for them before you download: when one matches your copy, there is nothing new to fetch. Check a new file against them too, before you put it to use. If it doesn't match, a new build may have come out in between, so fetch both again before you suspect the file.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4248,7 +4160,13 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadDatabaseWithResponse Download
 	//
-	// Redirects (`302`) to a time-limited link to the database file. The link only has to be valid when the download starts, so a long one isn't cut off when it expires.
+	// Sends you to the file: a `302` whose `Location` is a link to it, good
+	// for a short time. Follow the link at once (`curl -L`) and keep the
+	// file, never the link. A download that has started isn't cut off when
+	// the link runs out.
+	//
+	// For a file you fetch on a schedule, ask for its checksums first, and
+	// skip a file you already have.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4257,7 +4175,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListDownloadsWithResponse History
 	//
-	// Recent download attempts for this organization, newest first. Refusals are listed too, so a failed transfer can be accounted for.
+	// What your organization has fetched lately, newest first, refusals included. When a firewall stopped pulling its list or a license ran out, this is where it shows. Downloads from the console are in it too, and files we delivered to your storage. A request whose key was refused isn't, since nobody knows whose it was.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4266,9 +4184,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListDatabasesWithResponse List
 	//
-	// Every database this organization can see, licensed or not. `standing`
-	// says where its license stands: `licensed`, `expired`, or `unlicensed`
-	// for one never bought.
+	// Every database your organization can see, whether it has a license for it or not. `standing` says how you stand with each one: `licensed`, `expired` or `unlicensed`. The IDs that the other database calls take are in `versions`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4277,12 +4193,14 @@ type ClientWithResponsesInterface interface {
 
 	// DatabaseMetadataWithResponse Metadata
 	//
-	// Poll this to decide whether today's build is worth fetching: it carries
-	// `updated` and `entries` without downloading anything.
+	// Tells you about the current build without a download: `updated` is the
+	// day it was made, and `entries` is its number of rows. A monitor that
+	// compares `updated` with the day of your copy notices when the job that
+	// fetches it has stopped.
 	//
-	// No `format` parameter - one document describes every format the database
-	// is built in. Needs no license: it answers for every database `list`
-	// returns, whatever its `standing`.
+	// One answer covers every format the database is built in, so there is
+	// no `format` to send. It takes a key and no license: it answers for
+	// each database in your list.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4291,8 +4209,14 @@ type ClientWithResponsesInterface interface {
 
 	// MyEntitlementWithResponse Plan and usage
 	//
-	// Answers what the presented key is, what plan is behind it, and what has
-	// been spent against that plan's quota in its current window.
+	// Says which plan is behind your key, and how much of your
+	// organization's quota is used. `usage.requests` is how many lookups
+	// have counted so far, `usage.hard_limit` is the count they stop at, and
+	// at `usage.window_end` the count starts again. Ask before a large
+	// batch.
+	//
+	// Asking uses none of the quota, and any key of your organization will
+	// do, whatever its permissions.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4301,15 +4225,7 @@ type ClientWithResponsesInterface interface {
 
 	// AccountListApikeysWithResponse List
 	//
-	// Each key's metadata. A list never carries a secret, here or in the
-	// console: `reveal` reads one.
-	//
-	// `retrievable` says whether the secret could still be read back at all.
-	// A key issued before this product stored secrets recoverably was never
-	// kept, so `reveal` will refuse it permanently; rotating produces one
-	// that can be read.
-	//
-	// Needs the `apikeys.read` scope.
+	// Your organization's API keys, described and never shown: `reveal` reads one. The list is whole, newest first, with the revoked ones in it. `retrievable` is `false` for a revoked key and for one made before secrets were kept. Rotating a key of the second kind gives it a secret you can read. Takes the `apikeys.read` scope, which only an app we registered can hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4318,12 +4234,13 @@ type ClientWithResponsesInterface interface {
 
 	// AccountCreateApikeyWithBodyWithResponse Create
 	//
-	// Creates a key and returns its secret.
+	// Makes an API key for your organization and answers with its secret,
+	// which is what your server sends. Put it somewhere safe at once, since
+	// reading it later takes `reveal` and a scope of its own.
 	//
-	// Store the secret now. Reading it back later takes `reveal` and the
-	// `apikeys.reveal` scope.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Say in `allowed_scopes` what the key is for: one made without any can
+	// neither look an address up nor download a database. Takes the
+	// `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4332,12 +4249,13 @@ type ClientWithResponsesInterface interface {
 
 	// AccountCreateApikeyWithResponse Create
 	//
-	// Creates a key and returns its secret.
+	// Makes an API key for your organization and answers with its secret,
+	// which is what your server sends. Put it somewhere safe at once, since
+	// reading it later takes `reveal` and a scope of its own.
 	//
-	// Store the secret now. Reading it back later takes `reveal` and the
-	// `apikeys.reveal` scope.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Say in `allowed_scopes` what the key is for: one made without any can
+	// neither look an address up nor download a database. Takes the
+	// `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4346,15 +4264,14 @@ type ClientWithResponsesInterface interface {
 
 	// AccountRevealApikeyWithResponse Reveal
 	//
-	// Returns an existing key's secret.
+	// Reads a key's secret back, for the day a server has lost it. It takes
+	// a scope of its own, `apikeys.reveal`, which `apikeys.manage` doesn't
+	// include: whoever reads a key can spend your quota. Only an app we
+	// registered can hold it.
 	//
-	// It needs the `apikeys.reveal` scope, which `apikeys.manage` doesn't
-	// include.
-	//
-	// Refused with `NOT_RETRIEVABLE` for a key issued before we kept secrets.
-	// Rotate that key instead.
-	//
-	// Needs the `apikeys.reveal` scope.
+	// A key that was revoked, or made before secrets were kept, answers
+	// `NOT_RETRIEVABLE`. Rotate one of the second kind and you can read the
+	// new secret.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4363,11 +4280,7 @@ type ClientWithResponsesInterface interface {
 
 	// AccountRevokeApikeyWithResponse Revoke
 	//
-	// Stops the key working. Revocation is soft: the key stays listed with a
-	// `revoked_at`, because the organization still owns whatever it did while
-	// it was alive.
-	//
-	// Needs the `apikeys.manage` scope.
+	// Stops a key working, for good. It stays in the list with its `revoked_at`, so whatever it did while it was alive still has a name, and revoking it a second time does no harm. Takes the `apikeys.manage` scope, which only an app we registered can hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4376,10 +4289,12 @@ type ClientWithResponsesInterface interface {
 
 	// AccountRotateApikeyWithResponse Rotate
 	//
-	// Replaces the secret behind a key, keeping its ID, name and settings.
-	// The previous secret stops working immediately. The new secret comes
-	// back in the answer, so this needs `apikeys.reveal` as well as
-	// `apikeys.manage`.
+	// Gives a key a new secret and answers with it. Its ID, name and
+	// settings stay, and the old secret stops working within seconds,
+	// wherever it is still in use. A revoked key can't be rotated.
+	//
+	// Takes `apikeys.manage`, and `apikeys.reveal` as well, since the answer
+	// holds the secret. Only an app we registered can hold them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4388,17 +4303,13 @@ type ClientWithResponsesInterface interface {
 
 	// AccountIdentityWithResponse Identity
 	//
-	// The identity behind this credential: what it is, the organization it is
-	// scoped to, and the scopes it currently holds.
+	// Says whom the token acts for: the person in `user`, the organization
+	// it is limited to, and in `scopes` what it may do right now, which
+	// shrinks when that person's role does. Takes the `account.read` scope,
+	// which only an app we registered can hold.
 	//
-	// `user` is the person the token acts for, and `credential.kind` reads
-	// `oauth`. An API key holds no account-management scope, so this
-	// endpoint answers a key with `403` rather than an identity.
-	//
-	// `scopes` is what the credential may do now, so a client can check
-	// before it calls.
-	//
-	// Needs the `account.read` scope.
+	// This one is for OAuth tokens. An API key gets a `403` here, so
+	// `credential.kind` always reads `oauth`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4407,11 +4318,7 @@ type ClientWithResponsesInterface interface {
 
 	// AccountOrgWithResponse Organization
 	//
-	// The organization this credential is scoped to.
-	//
-	// A credential belongs to one organization, so this takes no ID.
-	//
-	// Needs the `org.read` scope.
+	// The organization the token is limited to. A token belongs to one organization and no more, so there is no ID to send, and no other organization to ask about. Takes the `org.read` scope, which only an app we registered can hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4420,11 +4327,7 @@ type ClientWithResponsesInterface interface {
 
 	// AccountOrgMembersWithResponse Members
 	//
-	// The members of the organization this credential is scoped to.
-	//
-	// Read-only. Members are invited by email from the console.
-	//
-	// Needs the `org.read` scope.
+	// Everybody in the organization the token is limited to, with their roles, whoever joined first at the top. Reading is all this does: people are invited, given roles and removed in the console. Takes the `org.read` scope, which only an app we registered can hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4433,27 +4336,21 @@ type ClientWithResponsesInterface interface {
 
 	// LookupBatchWithBodyWithResponse Batch
 	//
-	// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-	// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-	// and comes back with exactly the fields that call would carry for your
-	// plan. Exact duplicates collapse to one entry and one lookup.
+	// Looks up as many as 1,000 addresses in one call, for a month of
+	// sign-ups or a log you are reading back. Each address counts as one
+	// lookup and gets the answer `GET /{ip}` would give it. One that is
+	// listed twice is looked up, and counted, once.
 	//
-	// Both maps in the answer are keyed by the string you sent, so nothing has
-	// to be lined up by position; the `ip` inside each result is the
-	// normalized form. An address that could not be answered sits in `errors`
-	// with the status and message the single lookup would have given, and
-	// never disturbs the others: a string that is not an address is a `400`
-	// there. A quota or overage cap reached part way through refuses each
-	// remaining entry, a `429` in `errors`, as the single lookup would.
+	// The answers are in `results` and the failures in `errors`, both keyed
+	// by the address as you wrote it, so one bad line never spoils the rest.
+	// Read `errors` as well: when the quota runs out part way, the call
+	// still says `200`, and each address it no longer covered is a `429` in
+	// there. A `429` for the whole call is the rate limit, and always has
+	// `Retry-After`.
 	//
-	// The call itself fails only for the reasons below, and a `429` on the
-	// call always carries `Retry-After`: the batch is admitted or refused
-	// whole by the rate limit, never per entry.
-	//
-	// A batch needs a paid plan: a key on the free plan is refused with `402`,
-	// unless the batch names one address,
-	// which is answered as `GET /{ip}` would answer it, under the same rate
-	// limit. The free plan looks up one address at a time.
+	// A batch needs a paid plan. On the free plan it is refused with a
+	// `402`, unless it holds a single address, which is answered like any
+	// lookup.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4462,27 +4359,21 @@ type ClientWithResponsesInterface interface {
 
 	// LookupBatchWithResponse Batch
 	//
-	// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-	// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-	// and comes back with exactly the fields that call would carry for your
-	// plan. Exact duplicates collapse to one entry and one lookup.
+	// Looks up as many as 1,000 addresses in one call, for a month of
+	// sign-ups or a log you are reading back. Each address counts as one
+	// lookup and gets the answer `GET /{ip}` would give it. One that is
+	// listed twice is looked up, and counted, once.
 	//
-	// Both maps in the answer are keyed by the string you sent, so nothing has
-	// to be lined up by position; the `ip` inside each result is the
-	// normalized form. An address that could not be answered sits in `errors`
-	// with the status and message the single lookup would have given, and
-	// never disturbs the others: a string that is not an address is a `400`
-	// there. A quota or overage cap reached part way through refuses each
-	// remaining entry, a `429` in `errors`, as the single lookup would.
+	// The answers are in `results` and the failures in `errors`, both keyed
+	// by the address as you wrote it, so one bad line never spoils the rest.
+	// Read `errors` as well: when the quota runs out part way, the call
+	// still says `200`, and each address it no longer covered is a `429` in
+	// there. A `429` for the whole call is the rate limit, and always has
+	// `Retry-After`.
 	//
-	// The call itself fails only for the reasons below, and a `429` on the
-	// call always carries `Retry-After`: the batch is admitted or refused
-	// whole by the rate limit, never per entry.
-	//
-	// A batch needs a paid plan: a key on the free plan is refused with `402`,
-	// unless the batch names one address,
-	// which is answered as `GET /{ip}` would answer it, under the same rate
-	// limit. The free plan looks up one address at a time.
+	// A batch needs a paid plan. On the free plan it is refused with a
+	// `402`, unless it holds a single address, which is answered like any
+	// lookup.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4491,14 +4382,14 @@ type ClientWithResponsesInterface interface {
 
 	// LookupMyIPWithResponse My IP
 	//
-	// Answers what is known about the address this request came from, which is
-	// the same answer `GET /{ip}` gives for that address: the presented key
-	// decides which fields come back, and the request counts against the same
-	// limits.
+	// Looks up the address your request comes from. On a server that is the
+	// server's own address, never your visitor's, so it finds the one to put
+	// on a key's allowed list, or shows what other sites see of your
+	// machine.
 	//
-	// The address is the one our edge observed, so a request through a proxy
-	// or a VPN reports the exit it left through rather than the machine that
-	// made it. That is usually the point of asking.
+	// Through a VPN or a proxy, it answers for the address the request comes
+	// out of, which makes it a quick way to test one. It counts against your
+	// quota like any other lookup.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4507,26 +4398,21 @@ type ClientWithResponsesInterface interface {
 
 	// OauthAuthorizeWithResponse Authorize
 	//
-	// The browser entry point for the authorization-code flow. This is a
-	// redirect target, not something to call from code.
+	// Where you send a person's browser so that they can approve your app. Open
+	// it there, and never call it from code.
 	//
-	// Any client may sign in without registering first by using a Client ID
-	// Metadata Document: make `client_id` an https URL that serves your
-	// client's metadata as JSON, naming that same URL as its `client_id`,
-	// with `token_endpoint_auth_method` `none` and your `redirect_uris`. An
-	// https redirect URI must be on the same origin as the `client_id`; a
-	// loopback one (`http://127.0.0.1`, `http://[::1]`, `http://localhost`)
-	// matches on any port. Such a client is granted `apikeys.use` at most. A
-	// client registered at `/oauth/register` uses the `client_id` it was
-	// given and one of the `redirect_uris` it registered.
+	// `client_id` is one you registered or, with no registration at all, an
+	// `https` URL that serves your app's metadata as JSON: it names that same
+	// URL as its `client_id`, sets `token_endpoint_auth_method` to `none` and
+	// lists your `redirect_uris`. An `https` redirect has to share that URL's
+	// origin, and one on `127.0.0.1`, `[::1]` or `localhost` matches on any
+	// port. Such an app is granted `apikeys.use` at most.
 	//
-	// An unknown `client_id` or an unregistered `redirect_uri` is shown to the
-	// person and never redirected, because sending an error to an address we
-	// have not verified belongs to you is how an open redirector works. Any
-	// other error in the request is shown to the person too: anyone can make a
-	// client, so its `redirect_uri` is verified only as its own (RFC 9700
-	// section 4.11.2). Only the person's answer comes back to your
-	// `redirect_uri`: a `code`, or `error` `access_denied`, each with your
+	// Anything wrong with the request is shown to the person and never sent to
+	// the redirect address. Anybody can register an app, and an error that
+	// redirected by itself would let them send people from our address to a
+	// site of their own (RFC 9700, section 4.11.2). Only the person's answer
+	// comes back to it: a `code`, or `error` `access_denied`, each with your
 	// `state` and `iss`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4536,11 +4422,15 @@ type ClientWithResponsesInterface interface {
 
 	// OauthDeviceAuthorizationWithBodyWithResponse Device authorization
 	//
-	// Starts the device flow. Show the `user_code` to the person and send them
-	// to `verification_uri`; `verification_uri_complete` has the code already
-	// embedded, which is what to open if you can open a browser at all.
+	// Starts a sign-in for a program that can't receive a redirect, such as a
+	// command line. Show the person the `user_code` and send them to
+	// `verification_uri`, or open `verification_uri_complete`, which has the
+	// code in it. Then ask `/oauth/token`, never more often than every
+	// `interval` seconds, until they have answered.
 	//
-	// Then poll `/oauth/token`, no faster than `interval` seconds.
+	// Only clients that we registered ourselves may do this, our own command
+	// line tool among them. Any other app is answered `unauthorized_client`,
+	// and signs people in at `/oauth/authorize`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4549,11 +4439,15 @@ type ClientWithResponsesInterface interface {
 
 	// OauthDeviceAuthorizationWithFormdataBodyWithResponse Device authorization
 	//
-	// Starts the device flow. Show the `user_code` to the person and send them
-	// to `verification_uri`; `verification_uri_complete` has the code already
-	// embedded, which is what to open if you can open a browser at all.
+	// Starts a sign-in for a program that can't receive a redirect, such as a
+	// command line. Show the person the `user_code` and send them to
+	// `verification_uri`, or open `verification_uri_complete`, which has the
+	// code in it. Then ask `/oauth/token`, never more often than every
+	// `interval` seconds, until they have answered.
 	//
-	// Then poll `/oauth/token`, no faster than `interval` seconds.
+	// Only clients that we registered ourselves may do this, our own command
+	// line tool among them. Any other app is answered `unauthorized_client`,
+	// and signs people in at `/oauth/authorize`.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4562,25 +4456,24 @@ type ClientWithResponsesInterface interface {
 
 	// OauthRegisterWithBodyWithResponse Register
 	//
-	// RFC 7591 dynamic client registration, for a client that cannot use a
-	// Client ID Metadata Document. Post your client's metadata as JSON, then
-	// use the `client_id` in the answer at `/oauth/authorize` and
-	// `/oauth/token`. Nothing is kept until a person approves your client, so
-	// registering again costs nothing and leaves nothing to clean up.
+	// Registers an app that can't publish its metadata at a URL of its own
+	// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+	// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+	// approves the app, so registering twice does no harm.
 	//
-	// Each redirect URI must be https on a public host name, or http on a
-	// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-	// matches on any port. A custom URI scheme is refused: use a loopback
-	// redirect instead. So is a host on one of our own domains.
+	// A redirect address is `https` on a public host, or `http` on
+	// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+	// scheme is refused, and so is a host on one of our domains.
 	//
-	// `client_name` is shown to the person as your client's own claim, with
-	// where its redirect goes beside it. A name that renders blank, or mixes
-	// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-	// application.
+	// The person reads `client_name` as your own claim, beside the host you
+	// redirect to. One that is blank, has our name in it, or mixes Latin
+	// letters with Cyrillic or Greek, is shown as an unnamed application.
 	//
-	// The client is public whatever you ask for: `token_endpoint_auth_method`
-	// comes back `none`, there is no client secret, and every authorization
-	// proves itself with PKCE. It may be granted `apikeys.use` at most.
+	// There is no client secret, whatever you ask for:
+	// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+	// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+	// looks addresses up with the key the person picked, and the app never
+	// sees that key.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4589,25 +4482,24 @@ type ClientWithResponsesInterface interface {
 
 	// OauthRegisterWithResponse Register
 	//
-	// RFC 7591 dynamic client registration, for a client that cannot use a
-	// Client ID Metadata Document. Post your client's metadata as JSON, then
-	// use the `client_id` in the answer at `/oauth/authorize` and
-	// `/oauth/token`. Nothing is kept until a person approves your client, so
-	// registering again costs nothing and leaves nothing to clean up.
+	// Registers an app that can't publish its metadata at a URL of its own
+	// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+	// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+	// approves the app, so registering twice does no harm.
 	//
-	// Each redirect URI must be https on a public host name, or http on a
-	// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-	// matches on any port. A custom URI scheme is refused: use a loopback
-	// redirect instead. So is a host on one of our own domains.
+	// A redirect address is `https` on a public host, or `http` on
+	// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+	// scheme is refused, and so is a host on one of our domains.
 	//
-	// `client_name` is shown to the person as your client's own claim, with
-	// where its redirect goes beside it. A name that renders blank, or mixes
-	// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-	// application.
+	// The person reads `client_name` as your own claim, beside the host you
+	// redirect to. One that is blank, has our name in it, or mixes Latin
+	// letters with Cyrillic or Greek, is shown as an unnamed application.
 	//
-	// The client is public whatever you ask for: `token_endpoint_auth_method`
-	// comes back `none`, there is no client secret, and every authorization
-	// proves itself with PKCE. It may be granted `apikeys.use` at most.
+	// There is no client secret, whatever you ask for:
+	// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+	// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+	// looks addresses up with the key the person picked, and the app never
+	// sees that key.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4616,11 +4508,11 @@ type ClientWithResponsesInterface interface {
 
 	// OauthRevokeWithBodyWithResponse Revoke
 	//
-	// RFC 7009. Always answers 200, even for a token that was never valid, so
-	// it can't be used to test whether a token is live.
+	// Ends a token (RFC 7009). A refresh token takes the whole authorization
+	// with it, access tokens too, while an access token ends alone.
 	//
-	// Revoking a refresh token ends the whole authorization and takes its
-	// access tokens with it. Revoking an access token affects only that token.
+	// The answer is `200` for any token, real or not, so that nobody can use
+	// this call to learn which ones are alive.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4629,11 +4521,11 @@ type ClientWithResponsesInterface interface {
 
 	// OauthRevokeWithFormdataBodyWithResponse Revoke
 	//
-	// RFC 7009. Always answers 200, even for a token that was never valid, so
-	// it can't be used to test whether a token is live.
+	// Ends a token (RFC 7009). A refresh token takes the whole authorization
+	// with it, access tokens too, while an access token ends alone.
 	//
-	// Revoking a refresh token ends the whole authorization and takes its
-	// access tokens with it. Revoking an access token affects only that token.
+	// The answer is `200` for any token, real or not, so that nobody can use
+	// this call to learn which ones are alive.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4642,23 +4534,20 @@ type ClientWithResponsesInterface interface {
 
 	// OauthTokenWithBodyWithResponse Token
 	//
-	// Issues tokens for three grant types: a device code, an authorization
-	// code and a refresh token.
+	// Trades a device code, an authorization code or a refresh token for an
+	// access token, with a new refresh token beside it.
 	//
-	// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-	// authorization. Until the person approves it answers
-	// `authorization_pending`; poll faster than `interval` and it answers
-	// `slow_down`, which means widen your interval and keep it widened.
+	// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+	// `authorization_pending` until the person has decided, and `slow_down`
+	// when you ask too often: wait longer from then on.
 	//
-	// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-	// `code_verifier` matching the challenge you sent and the same
-	// `redirect_uri`. A code works once: presenting it again also revokes
-	// what the first exchange issued.
+	// An authorization code goes with its `code_verifier` and the same
+	// `redirect_uri`. It works once, and the first try spends it even when the
+	// verifier is wrong. A second use also ends what the first one got.
 	//
-	// `refresh_token` exchanges a refresh token. The presented token is
-	// consumed whatever happens next, so store the new one before using it.
-	// Presenting a consumed refresh token again ends the whole authorization,
-	// since it means the token was copied.
+	// A refresh token works once as well, so store the new one before you do
+	// anything else. One that comes back after it was spent is refused, and can
+	// end the whole authorization, since somebody may have copied it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4667,23 +4556,20 @@ type ClientWithResponsesInterface interface {
 
 	// OauthTokenWithFormdataBodyWithResponse Token
 	//
-	// Issues tokens for three grant types: a device code, an authorization
-	// code and a refresh token.
+	// Trades a device code, an authorization code or a refresh token for an
+	// access token, with a new refresh token beside it.
 	//
-	// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-	// authorization. Until the person approves it answers
-	// `authorization_pending`; poll faster than `interval` and it answers
-	// `slow_down`, which means widen your interval and keep it widened.
+	// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+	// `authorization_pending` until the person has decided, and `slow_down`
+	// when you ask too often: wait longer from then on.
 	//
-	// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-	// `code_verifier` matching the challenge you sent and the same
-	// `redirect_uri`. A code works once: presenting it again also revokes
-	// what the first exchange issued.
+	// An authorization code goes with its `code_verifier` and the same
+	// `redirect_uri`. It works once, and the first try spends it even when the
+	// verifier is wrong. A second use also ends what the first one got.
 	//
-	// `refresh_token` exchanges a refresh token. The presented token is
-	// consumed whatever happens next, so store the new one before using it.
-	// Presenting a consumed refresh token again ends the whole authorization,
-	// since it means the token was copied.
+	// A refresh token works once as well, so store the new one before you do
+	// anything else. One that comes back after it was spent is refused, and can
+	// end the whole authorization, since somebody may have copied it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4692,11 +4578,18 @@ type ClientWithResponsesInterface interface {
 
 	// LookupIPWithResponse Lookup
 	//
-	// Answers what is known about a single IPv4 or IPv6 address. Which fields
-	// come back is decided by the presented key: on the free plan `ip`,
-	// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-	// `location` and `asn`, on a paid plan its field tier's fields, each
-	// until its organization's quota is used.
+	// Says what an IP address hides behind: a VPN, Tor, a proxy, a privacy
+	// relay, a server, or nothing. What to do about it is up to you, and it
+	// changes with the moment: the same VPN is nothing on a public page and
+	// a reason to ask for an email code at a sign-up.
+	//
+	// Read `is_relay` first, then `is_tor` and `is_vpn`, then the proxy
+	// flags, and `is_hosting` last. Many relay addresses look like a
+	// server's as well, so a rule on servers that comes first refuses iPhone
+	// users.
+	//
+	// Your plan decides which fields come back. An answer takes one lookup
+	// from your organization's quota, and an error takes none.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4750,10 +4643,14 @@ type DatabaseChecksumResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		// Checksums The published digests for one database file.
+		// Checksums The digests of one file, in lowercase hexadecimal. One is enough to check a copy, and `sha256` is the one most tools know.
 		Checksums DBChecksums `json:"checksums"`
-		Format    string      `json:"format"`
-		ID        string      `json:"id"`
+
+		// Format The format you asked about.
+		Format string `json:"format"`
+
+		// ID The database you asked about.
+		ID string `json:"id"`
 	}
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
@@ -4769,10 +4666,14 @@ type DatabaseChecksumResponse struct {
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r DatabaseChecksumResponse) GetJSON200() *struct {
-	// Checksums The published digests for one database file.
+	// Checksums The digests of one file, in lowercase hexadecimal. One is enough to check a copy, and `sha256` is the one most tools know.
 	Checksums DBChecksums `json:"checksums"`
-	Format    string      `json:"format"`
-	ID        string      `json:"id"`
+
+	// Format The format you asked about.
+	Format string `json:"format"`
+
+	// ID The database you asked about.
+	ID string `json:"id"`
 } {
 	return r.JSON200
 }
@@ -6129,12 +6030,12 @@ func (r LookupIPResponse) ContentType() string {
 
 // OauthMetadataWithResponse Discovery
 //
-// RFC 8414 authorization server metadata: the endpoints, the grant types
-// and the scopes this server supports.
+// Where this server's endpoints are, which grants it takes and which
+// scopes it knows, as RFC 8414 lays out. Read it when your app starts, so
+// that no address is written into your code.
 //
-// Read this rather than hardcoding endpoints. It is also served at
-// `/.well-known/openid-configuration`, identically, because several
-// clients probe that path first.
+// `/.well-known/openid-configuration` answers the same, for clients that
+// look there first.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6149,7 +6050,7 @@ func (c *ClientWithResponses) OauthMetadataWithResponse(ctx context.Context, req
 
 // DatabaseChecksumWithResponse Checksums
 //
-// Checksums for one published file, so a download can be verified after it lands.
+// The digests of one file of the current build. Ask for them before you download: when one matches your copy, there is nothing new to fetch. Check a new file against them too, before you put it to use. If it doesn't match, a new build may have come out in between, so fetch both again before you suspect the file.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6164,7 +6065,13 @@ func (c *ClientWithResponses) DatabaseChecksumWithResponse(ctx context.Context, 
 
 // DownloadDatabaseWithResponse Download
 //
-// Redirects (`302`) to a time-limited link to the database file. The link only has to be valid when the download starts, so a long one isn't cut off when it expires.
+// Sends you to the file: a `302` whose `Location` is a link to it, good
+// for a short time. Follow the link at once (`curl -L`) and keep the
+// file, never the link. A download that has started isn't cut off when
+// the link runs out.
+//
+// For a file you fetch on a schedule, ask for its checksums first, and
+// skip a file you already have.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6179,7 +6086,7 @@ func (c *ClientWithResponses) DownloadDatabaseWithResponse(ctx context.Context, 
 
 // ListDownloadsWithResponse History
 //
-// Recent download attempts for this organization, newest first. Refusals are listed too, so a failed transfer can be accounted for.
+// What your organization has fetched lately, newest first, refusals included. When a firewall stopped pulling its list or a license ran out, this is where it shows. Downloads from the console are in it too, and files we delivered to your storage. A request whose key was refused isn't, since nobody knows whose it was.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6194,9 +6101,7 @@ func (c *ClientWithResponses) ListDownloadsWithResponse(ctx context.Context, par
 
 // ListDatabasesWithResponse List
 //
-// Every database this organization can see, licensed or not. `standing`
-// says where its license stands: `licensed`, `expired`, or `unlicensed`
-// for one never bought.
+// Every database your organization can see, whether it has a license for it or not. `standing` says how you stand with each one: `licensed`, `expired` or `unlicensed`. The IDs that the other database calls take are in `versions`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6211,12 +6116,14 @@ func (c *ClientWithResponses) ListDatabasesWithResponse(ctx context.Context, req
 
 // DatabaseMetadataWithResponse Metadata
 //
-// Poll this to decide whether today's build is worth fetching: it carries
-// `updated` and `entries` without downloading anything.
+// Tells you about the current build without a download: `updated` is the
+// day it was made, and `entries` is its number of rows. A monitor that
+// compares `updated` with the day of your copy notices when the job that
+// fetches it has stopped.
 //
-// No `format` parameter - one document describes every format the database
-// is built in. Needs no license: it answers for every database `list`
-// returns, whatever its `standing`.
+// One answer covers every format the database is built in, so there is
+// no `format` to send. It takes a key and no license: it answers for
+// each database in your list.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6231,8 +6138,14 @@ func (c *ClientWithResponses) DatabaseMetadataWithResponse(ctx context.Context, 
 
 // MyEntitlementWithResponse Plan and usage
 //
-// Answers what the presented key is, what plan is behind it, and what has
-// been spent against that plan's quota in its current window.
+// Says which plan is behind your key, and how much of your
+// organization's quota is used. `usage.requests` is how many lookups
+// have counted so far, `usage.hard_limit` is the count they stop at, and
+// at `usage.window_end` the count starts again. Ask before a large
+// batch.
+//
+// Asking uses none of the quota, and any key of your organization will
+// do, whatever its permissions.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6247,15 +6160,7 @@ func (c *ClientWithResponses) MyEntitlementWithResponse(ctx context.Context, req
 
 // AccountListApikeysWithResponse List
 //
-// Each key's metadata. A list never carries a secret, here or in the
-// console: `reveal` reads one.
-//
-// `retrievable` says whether the secret could still be read back at all.
-// A key issued before this product stored secrets recoverably was never
-// kept, so `reveal` will refuse it permanently; rotating produces one
-// that can be read.
-//
-// Needs the `apikeys.read` scope.
+// Your organization's API keys, described and never shown: `reveal` reads one. The list is whole, newest first, with the revoked ones in it. `retrievable` is `false` for a revoked key and for one made before secrets were kept. Rotating a key of the second kind gives it a secret you can read. Takes the `apikeys.read` scope, which only an app we registered can hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6270,12 +6175,13 @@ func (c *ClientWithResponses) AccountListApikeysWithResponse(ctx context.Context
 
 // AccountCreateApikeyWithBodyWithResponse Create
 //
-// Creates a key and returns its secret.
+// Makes an API key for your organization and answers with its secret,
+// which is what your server sends. Put it somewhere safe at once, since
+// reading it later takes `reveal` and a scope of its own.
 //
-// Store the secret now. Reading it back later takes `reveal` and the
-// `apikeys.reveal` scope.
-//
-// Needs the `apikeys.manage` scope.
+// Say in `allowed_scopes` what the key is for: one made without any can
+// neither look an address up nor download a database. Takes the
+// `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6290,12 +6196,13 @@ func (c *ClientWithResponses) AccountCreateApikeyWithBodyWithResponse(ctx contex
 
 // AccountCreateApikeyWithResponse Create
 //
-// Creates a key and returns its secret.
+// Makes an API key for your organization and answers with its secret,
+// which is what your server sends. Put it somewhere safe at once, since
+// reading it later takes `reveal` and a scope of its own.
 //
-// Store the secret now. Reading it back later takes `reveal` and the
-// `apikeys.reveal` scope.
-//
-// Needs the `apikeys.manage` scope.
+// Say in `allowed_scopes` what the key is for: one made without any can
+// neither look an address up nor download a database. Takes the
+// `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6310,15 +6217,14 @@ func (c *ClientWithResponses) AccountCreateApikeyWithResponse(ctx context.Contex
 
 // AccountRevealApikeyWithResponse Reveal
 //
-// Returns an existing key's secret.
+// Reads a key's secret back, for the day a server has lost it. It takes
+// a scope of its own, `apikeys.reveal`, which `apikeys.manage` doesn't
+// include: whoever reads a key can spend your quota. Only an app we
+// registered can hold it.
 //
-// It needs the `apikeys.reveal` scope, which `apikeys.manage` doesn't
-// include.
-//
-// Refused with `NOT_RETRIEVABLE` for a key issued before we kept secrets.
-// Rotate that key instead.
-//
-// Needs the `apikeys.reveal` scope.
+// A key that was revoked, or made before secrets were kept, answers
+// `NOT_RETRIEVABLE`. Rotate one of the second kind and you can read the
+// new secret.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6333,11 +6239,7 @@ func (c *ClientWithResponses) AccountRevealApikeyWithResponse(ctx context.Contex
 
 // AccountRevokeApikeyWithResponse Revoke
 //
-// Stops the key working. Revocation is soft: the key stays listed with a
-// `revoked_at`, because the organization still owns whatever it did while
-// it was alive.
-//
-// Needs the `apikeys.manage` scope.
+// Stops a key working, for good. It stays in the list with its `revoked_at`, so whatever it did while it was alive still has a name, and revoking it a second time does no harm. Takes the `apikeys.manage` scope, which only an app we registered can hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6352,10 +6254,12 @@ func (c *ClientWithResponses) AccountRevokeApikeyWithResponse(ctx context.Contex
 
 // AccountRotateApikeyWithResponse Rotate
 //
-// Replaces the secret behind a key, keeping its ID, name and settings.
-// The previous secret stops working immediately. The new secret comes
-// back in the answer, so this needs `apikeys.reveal` as well as
-// `apikeys.manage`.
+// Gives a key a new secret and answers with it. Its ID, name and
+// settings stay, and the old secret stops working within seconds,
+// wherever it is still in use. A revoked key can't be rotated.
+//
+// Takes `apikeys.manage`, and `apikeys.reveal` as well, since the answer
+// holds the secret. Only an app we registered can hold them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6370,17 +6274,13 @@ func (c *ClientWithResponses) AccountRotateApikeyWithResponse(ctx context.Contex
 
 // AccountIdentityWithResponse Identity
 //
-// The identity behind this credential: what it is, the organization it is
-// scoped to, and the scopes it currently holds.
+// Says whom the token acts for: the person in `user`, the organization
+// it is limited to, and in `scopes` what it may do right now, which
+// shrinks when that person's role does. Takes the `account.read` scope,
+// which only an app we registered can hold.
 //
-// `user` is the person the token acts for, and `credential.kind` reads
-// `oauth`. An API key holds no account-management scope, so this
-// endpoint answers a key with `403` rather than an identity.
-//
-// `scopes` is what the credential may do now, so a client can check
-// before it calls.
-//
-// Needs the `account.read` scope.
+// This one is for OAuth tokens. An API key gets a `403` here, so
+// `credential.kind` always reads `oauth`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6395,11 +6295,7 @@ func (c *ClientWithResponses) AccountIdentityWithResponse(ctx context.Context, r
 
 // AccountOrgWithResponse Organization
 //
-// The organization this credential is scoped to.
-//
-// A credential belongs to one organization, so this takes no ID.
-//
-// Needs the `org.read` scope.
+// The organization the token is limited to. A token belongs to one organization and no more, so there is no ID to send, and no other organization to ask about. Takes the `org.read` scope, which only an app we registered can hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6414,11 +6310,7 @@ func (c *ClientWithResponses) AccountOrgWithResponse(ctx context.Context, reqEdi
 
 // AccountOrgMembersWithResponse Members
 //
-// The members of the organization this credential is scoped to.
-//
-// Read-only. Members are invited by email from the console.
-//
-// Needs the `org.read` scope.
+// Everybody in the organization the token is limited to, with their roles, whoever joined first at the top. Reading is all this does: people are invited, given roles and removed in the console. Takes the `org.read` scope, which only an app we registered can hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6433,27 +6325,21 @@ func (c *ClientWithResponses) AccountOrgMembersWithResponse(ctx context.Context,
 
 // LookupBatchWithBodyWithResponse Batch
 //
-// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-// and comes back with exactly the fields that call would carry for your
-// plan. Exact duplicates collapse to one entry and one lookup.
+// Looks up as many as 1,000 addresses in one call, for a month of
+// sign-ups or a log you are reading back. Each address counts as one
+// lookup and gets the answer `GET /{ip}` would give it. One that is
+// listed twice is looked up, and counted, once.
 //
-// Both maps in the answer are keyed by the string you sent, so nothing has
-// to be lined up by position; the `ip` inside each result is the
-// normalized form. An address that could not be answered sits in `errors`
-// with the status and message the single lookup would have given, and
-// never disturbs the others: a string that is not an address is a `400`
-// there. A quota or overage cap reached part way through refuses each
-// remaining entry, a `429` in `errors`, as the single lookup would.
+// The answers are in `results` and the failures in `errors`, both keyed
+// by the address as you wrote it, so one bad line never spoils the rest.
+// Read `errors` as well: when the quota runs out part way, the call
+// still says `200`, and each address it no longer covered is a `429` in
+// there. A `429` for the whole call is the rate limit, and always has
+// `Retry-After`.
 //
-// The call itself fails only for the reasons below, and a `429` on the
-// call always carries `Retry-After`: the batch is admitted or refused
-// whole by the rate limit, never per entry.
-//
-// A batch needs a paid plan: a key on the free plan is refused with `402`,
-// unless the batch names one address,
-// which is answered as `GET /{ip}` would answer it, under the same rate
-// limit. The free plan looks up one address at a time.
+// A batch needs a paid plan. On the free plan it is refused with a
+// `402`, unless it holds a single address, which is answered like any
+// lookup.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6468,27 +6354,21 @@ func (c *ClientWithResponses) LookupBatchWithBodyWithResponse(ctx context.Contex
 
 // LookupBatchWithResponse Batch
 //
-// Answers up to 1000 addresses in one call. Each distinct string in `ips`
-// is one lookup: it costs exactly what `GET /{ip}` costs for that address
-// and comes back with exactly the fields that call would carry for your
-// plan. Exact duplicates collapse to one entry and one lookup.
+// Looks up as many as 1,000 addresses in one call, for a month of
+// sign-ups or a log you are reading back. Each address counts as one
+// lookup and gets the answer `GET /{ip}` would give it. One that is
+// listed twice is looked up, and counted, once.
 //
-// Both maps in the answer are keyed by the string you sent, so nothing has
-// to be lined up by position; the `ip` inside each result is the
-// normalized form. An address that could not be answered sits in `errors`
-// with the status and message the single lookup would have given, and
-// never disturbs the others: a string that is not an address is a `400`
-// there. A quota or overage cap reached part way through refuses each
-// remaining entry, a `429` in `errors`, as the single lookup would.
+// The answers are in `results` and the failures in `errors`, both keyed
+// by the address as you wrote it, so one bad line never spoils the rest.
+// Read `errors` as well: when the quota runs out part way, the call
+// still says `200`, and each address it no longer covered is a `429` in
+// there. A `429` for the whole call is the rate limit, and always has
+// `Retry-After`.
 //
-// The call itself fails only for the reasons below, and a `429` on the
-// call always carries `Retry-After`: the batch is admitted or refused
-// whole by the rate limit, never per entry.
-//
-// A batch needs a paid plan: a key on the free plan is refused with `402`,
-// unless the batch names one address,
-// which is answered as `GET /{ip}` would answer it, under the same rate
-// limit. The free plan looks up one address at a time.
+// A batch needs a paid plan. On the free plan it is refused with a
+// `402`, unless it holds a single address, which is answered like any
+// lookup.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6503,14 +6383,14 @@ func (c *ClientWithResponses) LookupBatchWithResponse(ctx context.Context, body 
 
 // LookupMyIPWithResponse My IP
 //
-// Answers what is known about the address this request came from, which is
-// the same answer `GET /{ip}` gives for that address: the presented key
-// decides which fields come back, and the request counts against the same
-// limits.
+// Looks up the address your request comes from. On a server that is the
+// server's own address, never your visitor's, so it finds the one to put
+// on a key's allowed list, or shows what other sites see of your
+// machine.
 //
-// The address is the one our edge observed, so a request through a proxy
-// or a VPN reports the exit it left through rather than the machine that
-// made it. That is usually the point of asking.
+// Through a VPN or a proxy, it answers for the address the request comes
+// out of, which makes it a quick way to test one. It counts against your
+// quota like any other lookup.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6525,26 +6405,21 @@ func (c *ClientWithResponses) LookupMyIPWithResponse(ctx context.Context, params
 
 // OauthAuthorizeWithResponse Authorize
 //
-// The browser entry point for the authorization-code flow. This is a
-// redirect target, not something to call from code.
+// Where you send a person's browser so that they can approve your app. Open
+// it there, and never call it from code.
 //
-// Any client may sign in without registering first by using a Client ID
-// Metadata Document: make `client_id` an https URL that serves your
-// client's metadata as JSON, naming that same URL as its `client_id`,
-// with `token_endpoint_auth_method` `none` and your `redirect_uris`. An
-// https redirect URI must be on the same origin as the `client_id`; a
-// loopback one (`http://127.0.0.1`, `http://[::1]`, `http://localhost`)
-// matches on any port. Such a client is granted `apikeys.use` at most. A
-// client registered at `/oauth/register` uses the `client_id` it was
-// given and one of the `redirect_uris` it registered.
+// `client_id` is one you registered or, with no registration at all, an
+// `https` URL that serves your app's metadata as JSON: it names that same
+// URL as its `client_id`, sets `token_endpoint_auth_method` to `none` and
+// lists your `redirect_uris`. An `https` redirect has to share that URL's
+// origin, and one on `127.0.0.1`, `[::1]` or `localhost` matches on any
+// port. Such an app is granted `apikeys.use` at most.
 //
-// An unknown `client_id` or an unregistered `redirect_uri` is shown to the
-// person and never redirected, because sending an error to an address we
-// have not verified belongs to you is how an open redirector works. Any
-// other error in the request is shown to the person too: anyone can make a
-// client, so its `redirect_uri` is verified only as its own (RFC 9700
-// section 4.11.2). Only the person's answer comes back to your
-// `redirect_uri`: a `code`, or `error` `access_denied`, each with your
+// Anything wrong with the request is shown to the person and never sent to
+// the redirect address. Anybody can register an app, and an error that
+// redirected by itself would let them send people from our address to a
+// site of their own (RFC 9700, section 4.11.2). Only the person's answer
+// comes back to it: a `code`, or `error` `access_denied`, each with your
 // `state` and `iss`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6560,11 +6435,15 @@ func (c *ClientWithResponses) OauthAuthorizeWithResponse(ctx context.Context, pa
 
 // OauthDeviceAuthorizationWithBodyWithResponse Device authorization
 //
-// Starts the device flow. Show the `user_code` to the person and send them
-// to `verification_uri`; `verification_uri_complete` has the code already
-// embedded, which is what to open if you can open a browser at all.
+// Starts a sign-in for a program that can't receive a redirect, such as a
+// command line. Show the person the `user_code` and send them to
+// `verification_uri`, or open `verification_uri_complete`, which has the
+// code in it. Then ask `/oauth/token`, never more often than every
+// `interval` seconds, until they have answered.
 //
-// Then poll `/oauth/token`, no faster than `interval` seconds.
+// Only clients that we registered ourselves may do this, our own command
+// line tool among them. Any other app is answered `unauthorized_client`,
+// and signs people in at `/oauth/authorize`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6579,11 +6458,15 @@ func (c *ClientWithResponses) OauthDeviceAuthorizationWithBodyWithResponse(ctx c
 
 // OauthDeviceAuthorizationWithFormdataBodyWithResponse Device authorization
 //
-// Starts the device flow. Show the `user_code` to the person and send them
-// to `verification_uri`; `verification_uri_complete` has the code already
-// embedded, which is what to open if you can open a browser at all.
+// Starts a sign-in for a program that can't receive a redirect, such as a
+// command line. Show the person the `user_code` and send them to
+// `verification_uri`, or open `verification_uri_complete`, which has the
+// code in it. Then ask `/oauth/token`, never more often than every
+// `interval` seconds, until they have answered.
 //
-// Then poll `/oauth/token`, no faster than `interval` seconds.
+// Only clients that we registered ourselves may do this, our own command
+// line tool among them. Any other app is answered `unauthorized_client`,
+// and signs people in at `/oauth/authorize`.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6598,25 +6481,24 @@ func (c *ClientWithResponses) OauthDeviceAuthorizationWithFormdataBodyWithRespon
 
 // OauthRegisterWithBodyWithResponse Register
 //
-// RFC 7591 dynamic client registration, for a client that cannot use a
-// Client ID Metadata Document. Post your client's metadata as JSON, then
-// use the `client_id` in the answer at `/oauth/authorize` and
-// `/oauth/token`. Nothing is kept until a person approves your client, so
-// registering again costs nothing and leaves nothing to clean up.
+// Registers an app that can't publish its metadata at a URL of its own
+// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+// approves the app, so registering twice does no harm.
 //
-// Each redirect URI must be https on a public host name, or http on a
-// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-// matches on any port. A custom URI scheme is refused: use a loopback
-// redirect instead. So is a host on one of our own domains.
+// A redirect address is `https` on a public host, or `http` on
+// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+// scheme is refused, and so is a host on one of our domains.
 //
-// `client_name` is shown to the person as your client's own claim, with
-// where its redirect goes beside it. A name that renders blank, or mixes
-// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-// application.
+// The person reads `client_name` as your own claim, beside the host you
+// redirect to. One that is blank, has our name in it, or mixes Latin
+// letters with Cyrillic or Greek, is shown as an unnamed application.
 //
-// The client is public whatever you ask for: `token_endpoint_auth_method`
-// comes back `none`, there is no client secret, and every authorization
-// proves itself with PKCE. It may be granted `apikeys.use` at most.
+// There is no client secret, whatever you ask for:
+// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+// looks addresses up with the key the person picked, and the app never
+// sees that key.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6631,25 +6513,24 @@ func (c *ClientWithResponses) OauthRegisterWithBodyWithResponse(ctx context.Cont
 
 // OauthRegisterWithResponse Register
 //
-// RFC 7591 dynamic client registration, for a client that cannot use a
-// Client ID Metadata Document. Post your client's metadata as JSON, then
-// use the `client_id` in the answer at `/oauth/authorize` and
-// `/oauth/token`. Nothing is kept until a person approves your client, so
-// registering again costs nothing and leaves nothing to clean up.
+// Registers an app that can't publish its metadata at a URL of its own
+// (RFC 7591). Post the metadata as JSON and use the `client_id` you get at
+// `/oauth/authorize` and `/oauth/token`. Nothing is kept until a person
+// approves the app, so registering twice does no harm.
 //
-// Each redirect URI must be https on a public host name, or http on a
-// loopback address (`127.0.0.1`, `[::1]`, `localhost`), which then
-// matches on any port. A custom URI scheme is refused: use a loopback
-// redirect instead. So is a host on one of our own domains.
+// A redirect address is `https` on a public host, or `http` on
+// `127.0.0.1`, `[::1]` or `localhost`, where any port matches. A custom
+// scheme is refused, and so is a host on one of our domains.
 //
-// `client_name` is shown to the person as your client's own claim, with
-// where its redirect goes beside it. A name that renders blank, or mixes
-// Latin letters with Cyrillic or Greek ones, is shown as an unnamed
-// application.
+// The person reads `client_name` as your own claim, beside the host you
+// redirect to. One that is blank, has our name in it, or mixes Latin
+// letters with Cyrillic or Greek, is shown as an unnamed application.
 //
-// The client is public whatever you ask for: `token_endpoint_auth_method`
-// comes back `none`, there is no client secret, and every authorization
-// proves itself with PKCE. It may be granted `apikeys.use` at most.
+// There is no client secret, whatever you ask for:
+// `token_endpoint_auth_method` comes back `none`, and PKCE proves each
+// sign-in. The most an app can be granted is `apikeys.use`: our MCP server
+// looks addresses up with the key the person picked, and the app never
+// sees that key.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6664,11 +6545,11 @@ func (c *ClientWithResponses) OauthRegisterWithResponse(ctx context.Context, bod
 
 // OauthRevokeWithBodyWithResponse Revoke
 //
-// RFC 7009. Always answers 200, even for a token that was never valid, so
-// it can't be used to test whether a token is live.
+// Ends a token (RFC 7009). A refresh token takes the whole authorization
+// with it, access tokens too, while an access token ends alone.
 //
-// Revoking a refresh token ends the whole authorization and takes its
-// access tokens with it. Revoking an access token affects only that token.
+// The answer is `200` for any token, real or not, so that nobody can use
+// this call to learn which ones are alive.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6683,11 +6564,11 @@ func (c *ClientWithResponses) OauthRevokeWithBodyWithResponse(ctx context.Contex
 
 // OauthRevokeWithFormdataBodyWithResponse Revoke
 //
-// RFC 7009. Always answers 200, even for a token that was never valid, so
-// it can't be used to test whether a token is live.
+// Ends a token (RFC 7009). A refresh token takes the whole authorization
+// with it, access tokens too, while an access token ends alone.
 //
-// Revoking a refresh token ends the whole authorization and takes its
-// access tokens with it. Revoking an access token affects only that token.
+// The answer is `200` for any token, real or not, so that nobody can use
+// this call to learn which ones are alive.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6702,23 +6583,20 @@ func (c *ClientWithResponses) OauthRevokeWithFormdataBodyWithResponse(ctx contex
 
 // OauthTokenWithBodyWithResponse Token
 //
-// Issues tokens for three grant types: a device code, an authorization
-// code and a refresh token.
+// Trades a device code, an authorization code or a refresh token for an
+// access token, with a new refresh token beside it.
 //
-// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-// authorization. Until the person approves it answers
-// `authorization_pending`; poll faster than `interval` and it answers
-// `slow_down`, which means widen your interval and keep it widened.
+// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+// `authorization_pending` until the person has decided, and `slow_down`
+// when you ask too often: wait longer from then on.
 //
-// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-// `code_verifier` matching the challenge you sent and the same
-// `redirect_uri`. A code works once: presenting it again also revokes
-// what the first exchange issued.
+// An authorization code goes with its `code_verifier` and the same
+// `redirect_uri`. It works once, and the first try spends it even when the
+// verifier is wrong. A second use also ends what the first one got.
 //
-// `refresh_token` exchanges a refresh token. The presented token is
-// consumed whatever happens next, so store the new one before using it.
-// Presenting a consumed refresh token again ends the whole authorization,
-// since it means the token was copied.
+// A refresh token works once as well, so store the new one before you do
+// anything else. One that comes back after it was spent is refused, and can
+// end the whole authorization, since somebody may have copied it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6733,23 +6611,20 @@ func (c *ClientWithResponses) OauthTokenWithBodyWithResponse(ctx context.Context
 
 // OauthTokenWithFormdataBodyWithResponse Token
 //
-// Issues tokens for three grant types: a device code, an authorization
-// code and a refresh token.
+// Trades a device code, an authorization code or a refresh token for an
+// access token, with a new refresh token beside it.
 //
-// `urn:ietf:params:oauth:grant-type:device_code` polls a device
-// authorization. Until the person approves it answers
-// `authorization_pending`; poll faster than `interval` and it answers
-// `slow_down`, which means widen your interval and keep it widened.
+// A device code (`urn:ietf:params:oauth:grant-type:device_code`) answers
+// `authorization_pending` until the person has decided, and `slow_down`
+// when you ask too often: wait longer from then on.
 //
-// `authorization_code` exchanges a code from `/oauth/authorize`, with the
-// `code_verifier` matching the challenge you sent and the same
-// `redirect_uri`. A code works once: presenting it again also revokes
-// what the first exchange issued.
+// An authorization code goes with its `code_verifier` and the same
+// `redirect_uri`. It works once, and the first try spends it even when the
+// verifier is wrong. A second use also ends what the first one got.
 //
-// `refresh_token` exchanges a refresh token. The presented token is
-// consumed whatever happens next, so store the new one before using it.
-// Presenting a consumed refresh token again ends the whole authorization,
-// since it means the token was copied.
+// A refresh token works once as well, so store the new one before you do
+// anything else. One that comes back after it was spent is refused, and can
+// end the whole authorization, since somebody may have copied it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6764,11 +6639,18 @@ func (c *ClientWithResponses) OauthTokenWithFormdataBodyWithResponse(ctx context
 
 // LookupIPWithResponse Lookup
 //
-// Answers what is known about a single IPv4 or IPv6 address. Which fields
-// come back is decided by the presented key: on the free plan `ip`,
-// `is_vpn`, the Tor and relay members, `is_anycast`, `hostname`,
-// `location` and `asn`, on a paid plan its field tier's fields, each
-// until its organization's quota is used.
+// Says what an IP address hides behind: a VPN, Tor, a proxy, a privacy
+// relay, a server, or nothing. What to do about it is up to you, and it
+// changes with the moment: the same VPN is nothing on a public page and
+// a reason to ask for an email code at a sign-up.
+//
+// Read `is_relay` first, then `is_tor` and `is_vpn`, then the proxy
+// flags, and `is_hosting` last. Many relay addresses look like a
+// server's as well, so a rule on servers that comes first refuses iPhone
+// users.
+//
+// Your plan decides which fields come back. An answer takes one lookup
+// from your organization's quota, and an error takes none.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6823,10 +6705,14 @@ func ParseDatabaseChecksumResponse(rsp *http.Response) (*DatabaseChecksumRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			// Checksums The published digests for one database file.
+			// Checksums The digests of one file, in lowercase hexadecimal. One is enough to check a copy, and `sha256` is the one most tools know.
 			Checksums DBChecksums `json:"checksums"`
-			Format    string      `json:"format"`
-			ID        string      `json:"id"`
+
+			// Format The format you asked about.
+			Format string `json:"format"`
+
+			// ID The database you asked about.
+			ID string `json:"id"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
