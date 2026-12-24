@@ -14,17 +14,19 @@ import (
 	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
-// DatabaseAPI is the licensed database downloads. Access is granted by contract
-// rather than self-serve, and needs a key carrying the db.download scope.
+// DatabaseAPI is the database downloads, which need a key carrying the
+// db.download scope. Every organization can download Tor IP, Relay IP and Relay
+// Provider from the start, and the others need a license.
 type DatabaseAPI struct {
 	api      *api.ClientWithResponses
 	transfer *http.Client
 	retries  int
 }
 
-// List is the dataset families your organization is licensed to download. A
-// license covers a family, while a download names one of its versions, so the
-// IDs Download and Checksums take come from Database.Versions.
+// List is every database family, each with a Standing that says whether your
+// organization is licensed for it. A license covers a family, while a download
+// names one of its versions, so the IDs Download and Checksums take come from
+// Database.Versions.
 func (d *DatabaseAPI) List(ctx context.Context) ([]Database, error) {
 	return withRetry(ctx, d.retries, func() ([]Database, error) {
 		answer, err := decodeAnswer[databaseList](d.api.ListDatabases(ctx))
@@ -217,10 +219,9 @@ func (d *DatabaseAPI) downloadFile(
 
 // DownloadBytes downloads one dataset file and hands back its bytes.
 //
-// This holds the ENTIRE file in memory, and the catalog spans five orders of
-// magnitude, from cdn_ip_v1 at 10 KB to resproxy_ip_90d_v1 at 1.79 GB, so reach
-// for it at the small end and use Download or DownloadFile for anything you
-// have not measured.
+// This holds the ENTIRE file in memory, and files run from small to several
+// gigabytes, so check a file's size with Metadata first, or use Download or
+// DownloadFile for anything you have not measured.
 func (d *DatabaseAPI) DownloadBytes(ctx context.Context, id string, format Format) ([]byte, error) {
 	return d.downloadBytes(ctx, id, format, nil)
 }
@@ -445,8 +446,8 @@ func checkFormat(f Format) error {
 	}
 }
 
-// Checksums of one published dataset file. A digest the exporter did not write
-// is an empty string.
+// Checksums of one published dataset file. An answer without all four is
+// refused.
 type Checksums struct {
 	MD5    string `json:"md5,omitempty"`
 	SHA1   string `json:"sha1,omitempty"`

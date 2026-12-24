@@ -5,8 +5,8 @@
 // v1 instead, so the break shows up as a customer on an old version rather than
 // as an error anyone sees. v2.0.0 and v3.0.0 were both tagged this way and
 // neither was ever downloadable. Bumping the major means editing this line,
-// every internal import, integration/go.mod and the README, in the same commit
-// as the tag.
+// every import, modulePath in useragent.go, integration/go.mod and the README,
+// before the tag.
 module github.com/vpndetection-io/sdk-go/v6
 
 go 1.26.0
