@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -125,7 +126,8 @@ func TestACachedAnswerKeepsIsVpnAbsent(t *testing.T) {
 }
 
 // An is_vpn that is present is read as served, false included, and one that is
-// not a boolean is an answer the client refuses.
+// null or not a boolean is an answer the client refuses, as a null AS type is.
+// Through v6.2.3 either null was read as absent.
 func TestAPresentIsVpnIsReadAsServedAndAWrongOneIsUnreadable(t *testing.T) {
 	for member, want := range map[string]bool{`"is_vpn":true,`: true, `"is_vpn":false,`: false} {
 		result, err := fixedClient(t, fixedAnswer(withIsVpn(member))).Lookup(t.Context(), "45.83.91.1")
@@ -133,9 +135,15 @@ func TestAPresentIsVpnIsReadAsServedAndAWrongOneIsUnreadable(t *testing.T) {
 			t.Fatalf("%s: Lookup = %+v, %v, want IsVpn %v", member, result, err, want)
 		}
 	}
-	for _, member := range []string{`"is_vpn":"true",`, `"is_vpn":1,`, `"is_vpn":{},`, `"is_vpn":[false],`} {
+	bodies := map[string]string{
+		`"type":null`: strings.Replace(withIsVpn(""), `"type":"hosting"`, `"type":null`, 1),
+	}
+	for _, member := range []string{`"is_vpn":null,`, `"is_vpn":"true",`, `"is_vpn":1,`, `"is_vpn":{},`,
+		`"is_vpn":[false],`} {
+		bodies[member] = withIsVpn(member)
+	}
+	for member, body := range bodies {
 		t.Run(member, func(t *testing.T) {
-			body := withIsVpn(member)
 			for _, call := range []string{"Lookup", "MyIP"} {
 				transport := fixedAnswer(body)
 				assertKind(t, answeringCalls[call](t.Context(), fixedClient(t, transport)), KindServerError, http.StatusOK)

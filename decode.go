@@ -105,6 +105,13 @@ var heldRequired = map[reflect.Type][]string{
 	reflect.TypeFor[Asn](): {"country", "rpki_status"},
 }
 
+// The members the spec leaves optional and never null: absent is an answer
+// without them, and null is one that cannot be read.
+var heldNotNull = map[reflect.Type][]string{
+	reflect.TypeFor[LookupResponse](): {"is_vpn"},
+	reflect.TypeFor[Asn]():            {"type"},
+}
+
 // The spec's dates overlay.yaml keeps as strings, read as Date reads
 // ProxyDetail's days; through v5.20.0 any string was read.
 var heldDates = map[reflect.Type][]string{
@@ -189,7 +196,8 @@ func complete(t reflect.Type, raw any) (any, bool) {
 			value, present := object[name]
 			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
-			if (required || held) && !present || held && value == nil {
+			null := present && value == nil
+			if (required || held) && !present || (held && null) || null && slices.Contains(heldNotNull[t], name) {
 				return raw, false
 			}
 			if present {
