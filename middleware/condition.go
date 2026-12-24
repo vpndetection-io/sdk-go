@@ -192,8 +192,9 @@ func checkMembers(condition BlockCondition, prefix string) error {
 }
 
 // checkTerm refuses what matchesValue cannot compare, and a NaN, which no
-// answer equals. A nil or false member is ignored, but inside a list it is a
-// term that never matches.
+// answer equals. A nil member is ignored, but inside a list it is a term that
+// never matches. A condition constraining nothing is ignored alone, but inside
+// a list it is a term that holds for every object.
 func checkTerm(want any, path string, inList bool) error {
 	if isPlainBound(want) {
 		return fmt.Errorf("vpndetection: block condition term %s is a bound written as a plain map, %v, "+
@@ -205,6 +206,10 @@ func checkTerm(want any, path string, inList bool) error {
 			return nil
 		}
 	case BlockCondition:
+		if inList && ConstraintCount(w) == 0 {
+			return fmt.Errorf("vpndetection: block condition term %s is a condition constraining nothing, "+
+				"which would match every object; state the signals you act on", path)
+		}
 		return checkMembers(w, path+".")
 	case Bound:
 		if why := w.refusal(); why != "" {

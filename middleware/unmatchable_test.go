@@ -36,3 +36,17 @@ func TestABoundWrittenAsAMapIsRefused(t *testing.T) {
 			"resproxy.hits", "middleware.Gte(5)")
 	}
 }
+
+// Inside a list, a condition with no term left matched every object, so every
+// request that had one was blocked.
+func TestAListHoldingAConditionThatConstrainsNothingIsRefused(t *testing.T) {
+	for _, term := range []middleware.BlockCondition{{}, {"country": nil}, {"country": false}} {
+		for _, list := range []any{
+			middleware.AnyOf(term),
+			[]any{middleware.BlockCondition{"country": "US"}, term},
+			[]middleware.BlockCondition{term},
+		} {
+			refused(t, middleware.BlockCondition{"location": list}, "location", "constraining nothing")
+		}
+	}
+}
