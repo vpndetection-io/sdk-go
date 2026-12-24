@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.3.0 - 2026-12-24
+
+### Features
+
+- Middleware: log a failed lookup and a missing API key ([`e4835b0`](https://github.com/vpndetection-io/sdk-go/commit/e4835b0cec55117996d61fb778858e6e2f085d9c))
+- Middleware: warn of a paid member missing inside an object, by its path ([`ec0a860`](https://github.com/vpndetection-io/sdk-go/commit/ec0a860725d66a28c7a19e77f1f5f9eabd466c25))
+
+### Fixes
+
+- Middleware: send at most the first 1,024 bytes of a long User-Agent ([`9825cfd`](https://github.com/vpndetection-io/sdk-go/commit/9825cfdfd727a16c8543e00f3bbaec5cdeb27c0a))
+- Middleware: refuse a list holding a condition that constrains nothing ([`5fcc47a`](https://github.com/vpndetection-io/sdk-go/commit/5fcc47ac75154320f609ea9dc2bf24608c2f6f70))
+- Middleware: refuse a bound written as a nested condition ([`0b58d39`](https://github.com/vpndetection-io/sdk-go/commit/0b58d3955dcbc32d28ae83e624901c13dcf58f57))
+- Middleware: warn of each missing member once, in one order ([`1679cf0`](https://github.com/vpndetection-io/sdk-go/commit/1679cf003935e569e3cccf09f7a6108d5109dd1c))
+- Middleware: AllowBots sends the User-Agent of 8 more named crawlers ([`707133f`](https://github.com/vpndetection-io/sdk-go/commit/707133f4aaa97ca4d909a62c8278d9dbad9cb64f))
+- Keep a download link out of a failed download's error ([`1312633`](https://github.com/vpndetection-io/sdk-go/commit/131263322604e946d3c9d97bd89e15efa5bb9fef))
+- Read a Retry-After of 0, or a date already past, as a rate limit ([`02d397a`](https://github.com/vpndetection-io/sdk-go/commit/02d397a74eaf898ad135d6cf2c4727c4ba15db4f))
+- Refuse an answer whose is_vpn or AS type is null ([`9a7649c`](https://github.com/vpndetection-io/sdk-go/commit/9a7649cdb8c2ef618c28003f75cf1d7be6cff0d1))
+- Send no queued chunk for addresses nobody awaits ([`a1cff27`](https://github.com/vpndetection-io/sdk-go/commit/a1cff27ea7736498a60d2e0a0afc055c6a0c2ee5))
+
 ## 6.2.3 - 2026-12-23
 
 ### Fixes
