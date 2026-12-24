@@ -27,8 +27,14 @@ import (
 //
 //	middleware.BlockCondition{"is_vpn": true}
 //	middleware.BlockCondition{"is_vpn": true, "vpn": middleware.BlockCondition{"provider": "nordvpn"}}
-//	middleware.BlockCondition{"resproxy": middleware.BlockCondition{"hits": middleware.Gte(5)}}
+//	middleware.BlockCondition{"dcproxy": middleware.BlockCondition{"hits": middleware.Gte(5)}}
 //	middleware.BlockCondition{"vpn": middleware.BlockCondition{"confidence": middleware.AnyOf("high", "medium")}}
+//
+// A rule on residential proxies or on hosting also refuses people on iCloud
+// Private Relay, Apple's service for iPhone and Mac users, since its addresses
+// are often seen as both. A condition cannot make that exception, a false in
+// one being ignored, so write such a rule in your handler and check IsRelay
+// first.
 //
 // A value may be a scalar (equality, strings without regard to case; a defined
 // type such as vpndetection.VerdictSpoofed counts as its kind), an AnyOf or any
