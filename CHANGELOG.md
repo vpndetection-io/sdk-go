@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.4.0 - 2026-12-25
+
+### Fixes
+
+- Refuse a lookup of text that is no IP address, sending nothing ([`90ee4f0`](https://github.com/vpndetection-io/sdk-go/commit/90ee4f0a5000c4749edde1a71b34821f757fe91b))
+- Refuse a lookup answer that holds a null member ([`32e632d`](https://github.com/vpndetection-io/sdk-go/commit/32e632db25355c5f871dd14b9493b6eb703c88e1))
+- Middleware: recognize 7 more crawlers ([`09524b6`](https://github.com/vpndetection-io/sdk-go/commit/09524b6c8c96fe9870bf7bb2caf1d05390213985))
+
 ## 6.3.0 - 2026-12-24
 
 ### Features
