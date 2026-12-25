@@ -26,13 +26,12 @@ import (
 )
 
 const (
-	// The max organization licenses cdn_ip for license_type, and at ~10 KB it
-	// is the only dataset small enough to move in CI.
+	// The max organization licenses cdn_ip for license_type, and it is the only
+	// dataset small enough to move in CI.
 	datasetID = "cdn_ip_v1"
 	format    = vpndetection.FormatCSVGZ
-	// 8 MiB against a ~10 KB dataset. Three orders of magnitude of headroom, so
-	// tripping it means the suite is pointed somewhere unintended, which is
-	// exactly when a transfer must not go ahead.
+	// Far above the dataset, so tripping it means the suite is pointed somewhere
+	// unintended, which is exactly when a transfer must not go ahead.
 	ceiling = 8 << 20
 	// A real catalog ID the max organization holds no license for.
 	unlicensedID = "hosting_ip_v1"
