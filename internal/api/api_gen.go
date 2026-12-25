@@ -1768,8 +1768,8 @@ type AccountUnauthorized = AccountRc
 // KeyCheckUnavailable What every refusal by a database endpoint looks like: a code, with no words around it.
 type KeyCheckUnavailable = Error
 
-// KeyOverHTTP What every refusal by a database endpoint looks like: a code, with no words around it.
-type KeyOverHTTP = Error
+// KeyNotAccepted What every refusal by a database endpoint looks like: a code, with no words around it.
+type KeyNotAccepted = Error
 
 // NotAvailable What every refusal by a database endpoint looks like: a code, with no words around it.
 type NotAvailable = Error
@@ -4825,7 +4825,7 @@ type ListDownloadsResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *KeyOverHTTP
+	JSON403 *KeyNotAccepted
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *KeyCheckUnavailable
 }
@@ -4843,7 +4843,7 @@ func (r ListDownloadsResponse) GetJSON401() *Unauthorized {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ListDownloadsResponse) GetJSON403() *KeyOverHTTP {
+func (r ListDownloadsResponse) GetJSON403() *KeyNotAccepted {
 	return r.JSON403
 }
 
@@ -4891,7 +4891,7 @@ type ListDatabasesResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *KeyOverHTTP
+	JSON403 *KeyNotAccepted
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *KeyCheckUnavailable
 }
@@ -4909,7 +4909,7 @@ func (r ListDatabasesResponse) GetJSON401() *Unauthorized {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r ListDatabasesResponse) GetJSON403() *KeyOverHTTP {
+func (r ListDatabasesResponse) GetJSON403() *KeyNotAccepted {
 	return r.JSON403
 }
 
@@ -4955,7 +4955,7 @@ type DatabaseMetadataResponse struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *KeyOverHTTP
+	JSON403 *KeyNotAccepted
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *UnknownDataset
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -4973,7 +4973,7 @@ func (r DatabaseMetadataResponse) GetJSON401() *Unauthorized {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DatabaseMetadataResponse) GetJSON403() *KeyOverHTTP {
+func (r DatabaseMetadataResponse) GetJSON403() *KeyNotAccepted {
 	return r.JSON403
 }
 
@@ -6867,7 +6867,7 @@ func ParseListDownloadsResponse(rsp *http.Response) (*ListDownloadsResponse, err
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest KeyOverHTTP
+		var dest KeyNotAccepted
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -6916,7 +6916,7 @@ func ParseListDatabasesResponse(rsp *http.Response) (*ListDatabasesResponse, err
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest KeyOverHTTP
+		var dest KeyNotAccepted
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -6963,7 +6963,7 @@ func ParseDatabaseMetadataResponse(rsp *http.Response) (*DatabaseMetadataRespons
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest KeyOverHTTP
+		var dest KeyNotAccepted
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
