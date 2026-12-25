@@ -17,6 +17,9 @@
 #   2. A tier's staging key is missing. The unauthenticated tests still run, and
 #      each tier without a key skips from inside the suite, so the skip and its
 #      reason land in the test output rather than in this script's preamble.
+#
+# A proxy that cannot be reached is neither: the run fails, since a skip would
+# stay green while nothing checked what an install gets.
 
 set -euo pipefail
 
@@ -64,20 +67,39 @@ function main() {
 }
 
 # Every tag the module proxy will serve, ascending. This is the resolver `go get`
-# itself uses, so the answer is exactly what an install would see. An unpublished
-# module answers with an empty list rather than an error, and so does one whose
-# repository does not exist, and both mean the same thing here.
+# itself uses, so the answer is exactly what an install would see. A module with
+# no release answers with an empty list. One that does not exist is an error,
+# which reads as an empty list only where the proxy itself says there is no such
+# module.
 #
 # Asked from a scratch module rather than this one: while the required version is
 # still unpublished, every command that loads THIS module's graph fails, which is
 # the state the question is being asked in.
 function publishedVersions() {
-    local probe versions
+    local probe versions status
     probe="$(mktemp -d)"
-    versions="$(cd "$probe" && go mod init sdkprobe >/dev/null 2>&1 &&
-        go list -m -versions -f '{{range .Versions}}{{.}} {{end}}' "$MODULE" 2>/dev/null || true)"
+    if ! versions="$(cd "$probe" && go mod init sdkprobe >/dev/null 2>&1 &&
+        go list -m -versions -f '{{range .Versions}}{{.}} {{end}}' "$MODULE" 2>"$probe/error")" ; then
+        status="$(proxyStatus)"
+        if [ "$status" != 404 ] && [ "$status" != 410 ] ; then
+            cat "$probe/error" >&2
+            echo "==> FAILED: could not ask which versions of ${MODULE} are published (HTTP ${status})" >&2
+            rm -rf "$probe"
+            return 1
+        fi
+        versions=""
+    fi
     rm -rf "$probe"
     echo "$versions" | tr -s ' ' | sed 's/ $//'
+}
+
+# What the first proxy GOPROXY names answers about the module: an HTTP status,
+# or 000 where nothing answered.
+function proxyStatus() {
+    local proxy
+    proxy="$(go env GOPROXY)"
+    proxy="${proxy%%[,|]*}"
+    curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${proxy%/}/${MODULE}/@v/list" || true
 }
 
 function requiredVersion() {
