@@ -27,7 +27,7 @@ func decodeAnswer[T any](res *http.Response, err error) (*T, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer, ok := decodeComplete[T](body)
+	answer, ok := decodeComplete[T](body, false)
 	if !ok {
 		return nil, unreadable(res.StatusCode, "the response was not the answer this call returns")
 	}
@@ -62,26 +62,29 @@ func answerBody(res *http.Response, err error) ([]byte, error) {
 	return body, nil
 }
 
-// Decodes raw, one lookup's answer, as a Result.
+// Decodes raw, one lookup's answer, as a Result. The spec lets none of its
+// members be null, at any depth, so one that is cannot be read: it would pass
+// for a member the plan leaves out.
 func lookupResult(raw []byte) (*Result, bool) {
-	answer, ok := decodeComplete[LookupResponse](raw)
+	answer, ok := decodeComplete[LookupResponse](raw, true)
 	if !ok {
 		return nil, false
 	}
 	return &Result{LookupResponse: *answer, IsBogon: BoolValue(answer.IsBogon)}, true
 }
 
-// Decodes raw as a T holding every member T requires. The answer is decoded from
-// the value complete hands back, each date-time in the spelling time.Time reads,
-// so json.Number keeps every digit of a number on the way.
-func decodeComplete[T any](raw []byte) (*T, bool) {
+// Decodes raw as a T holding every member T requires, and no null member at all
+// where noNull. The answer is decoded from the value complete hands back, each
+// date-time in the spelling time.Time reads, so json.Number keeps every digit of
+// a number on the way.
+func decodeComplete[T any](raw []byte, noNull bool) (*T, bool) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&value) != nil || decoder.Decode(new(any)) != io.EOF {
 		return nil, false
 	}
-	value, ok := complete(reflect.TypeFor[T](), value)
+	value, ok := complete(reflect.TypeFor[T](), value, noNull)
 	if !ok {
 		return nil, false
 	}
@@ -103,13 +106,6 @@ var (
 // refused absent or null, as any required member is.
 var heldRequired = map[reflect.Type][]string{
 	reflect.TypeFor[Asn](): {"country", "rpki_status"},
-}
-
-// The members the spec leaves optional and never null: absent is an answer
-// without them, and null is one that cannot be read.
-var heldNotNull = map[reflect.Type][]string{
-	reflect.TypeFor[LookupResponse](): {"is_vpn"},
-	reflect.TypeFor[Asn]():            {"type"},
 }
 
 // The spec's dates overlay.yaml keeps as strings, read as Date reads
@@ -163,13 +159,14 @@ func rfc3339(value string) (string, bool) {
 // time.Time reads. The generated types spell a member the spec requires and
 // does not allow to be null as neither a pointer nor omitempty, so that is the
 // rule: present, and not null. json.Unmarshal checks neither, and reads a
-// missing or null member as its zero value.
-func complete(t reflect.Type, raw any) (any, bool) {
+// missing or null member as its zero value. noNull holds every other member to
+// not being null either.
+func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 	if raw == nil {
 		return raw, t.Kind() == reflect.Pointer || t.Kind() == reflect.Interface
 	}
 	if t.Kind() == reflect.Pointer {
-		return complete(t.Elem(), raw)
+		return complete(t.Elem(), raw, noNull)
 	}
 	if t == timeType {
 		value, ok := raw.(string)
@@ -197,11 +194,11 @@ func complete(t reflect.Type, raw any) (any, bool) {
 			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
 			null := present && value == nil
-			if (required || held) && !present || (held && null) || null && slices.Contains(heldNotNull[t], name) {
+			if (required || held) && !present || null && (held || noNull) {
 				return raw, false
 			}
 			if present {
-				if object[name], ok = complete(field.Type, value); !ok {
+				if object[name], ok = complete(field.Type, value, noNull); !ok {
 					return raw, false
 				}
 				if value != nil && slices.Contains(heldDates[t], name) && !isDay(value) {
@@ -215,7 +212,7 @@ func complete(t reflect.Type, raw any) (any, bool) {
 			return raw, false
 		}
 		for i, item := range items {
-			if items[i], ok = complete(t.Elem(), item); !ok {
+			if items[i], ok = complete(t.Elem(), item, noNull); !ok {
 				return raw, false
 			}
 		}
@@ -225,7 +222,7 @@ func complete(t reflect.Type, raw any) (any, bool) {
 			return raw, false
 		}
 		for key, entry := range entries {
-			if entries[key], ok = complete(t.Elem(), entry); !ok {
+			if entries[key], ok = complete(t.Elem(), entry, noNull); !ok {
 				return raw, false
 			}
 		}

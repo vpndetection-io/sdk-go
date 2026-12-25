@@ -517,7 +517,7 @@ func (c *Client) lookupChunk(ctx context.Context, keys []answerKey, retries int)
 			continue
 		}
 		if raw, ok := body.Errors[ip]; ok {
-			failed, ok := decodeComplete[api.BatchLookupError](raw)
+			failed, ok := decodeComplete[api.BatchLookupError](raw, false)
 			if !ok {
 				out[key] = BatchResult{Err: unreadable(body.status, "the batch error for "+ip+" was not one")}
 				continue

@@ -668,6 +668,12 @@ func corpus(t *testing.T) corpusData {
 	return data
 }
 
+// A named answer body, served byte for byte.
+type corpusText struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
 type corpusData struct {
 	IsBogon []struct {
 		IP     string `json:"ip"`
@@ -694,6 +700,23 @@ type corpusData struct {
 			Message   string `json:"message"`
 		} `json:"expect"`
 	} `json:"notAddresses"`
+	RetryAfter struct {
+		Status int             `json:"status"`
+		Body   json.RawMessage `json:"body"`
+		Cases  []struct {
+			Value  string `json:"value"`
+			Expect string `json:"expect"`
+		} `json:"cases"`
+	} `json:"retryAfter"`
+	Unreadable struct {
+		Status int `json:"status"`
+		Expect struct {
+			Kind      string `json:"kind"`
+			Retryable bool   `json:"retryable"`
+		} `json:"expect"`
+		Controls []corpusText `json:"controls"`
+		Cases    []corpusText `json:"cases"`
+	} `json:"unreadable"`
 	BogonResponse corpusBogon `json:"bogonResponse"`
 	Lookup        []struct {
 		Name   string          `json:"name"`
