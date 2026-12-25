@@ -5,6 +5,7 @@ package middleware_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -35,6 +36,49 @@ func TestNewStartsWithOnlyAnAPIKey(t *testing.T) {
 func TestNewStartsWithNoOptions(t *testing.T) {
 	if _, err := middleware.New(middleware.Options[string]{}, selectorOf(publicIP)); err != nil {
 		t.Fatalf("New with no options: %v", err)
+	}
+}
+
+// A selector's text a visitor wrote is no address: nothing is sent, where "myip"
+// asked about the server itself and attached that answer to the visitor.
+func TestASelectorsTextThatIsNoAddressSendsNothing(t *testing.T) {
+	var requests atomic.Int32
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ip":"9.9.9.9","is_vpn":true}`)
+	}))
+	t.Cleanup(origin.Close)
+	for _, failClosed := range []bool{false, true} {
+		for _, text := range []string{"myip", "batch", "example.com", "146.70.107.98:443"} {
+			var logged syncBuilder
+			core, err := middleware.New(middleware.Options[string]{
+				APIKey:         "key",
+				BaseURL:        origin.URL,
+				BlockCondition: middleware.Conditions{{"is_vpn": true}},
+				FailClosed:     failClosed,
+				Logger:         slog.New(slog.NewTextHandler(&logged, nil)),
+			}, selectorOf(text))
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			lookup, err := core.Evaluate(t.Context(), "request")
+			if err != nil {
+				t.Fatalf("Evaluate: %v", err)
+			}
+			var apiErr *vpndetection.Error
+			if !errors.As(lookup.Err, &apiErr) || apiErr.Kind != vpndetection.KindBadRequest ||
+				lookup.Result != nil || lookup.Blocked != failClosed {
+				t.Errorf("%q: Lookup = %+v, want a bad_request, nothing attached and blocked %v",
+					text, lookup, failClosed)
+			}
+			if got := logged.String(); got != "" {
+				t.Errorf("%q logged %q, want nothing: a visitor can write the text", text, got)
+			}
+		}
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("the origin got %d requests, want none", got)
 	}
 }
 

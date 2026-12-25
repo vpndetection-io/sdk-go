@@ -418,8 +418,11 @@ func TestAZonedAddressOrOtherTextEarnsNoAgent(t *testing.T) {
 					lookup.Blocked, failClosed)
 			}
 		}
-		if len(origin.sent) != 4+len(texts) || slices.Contains(origin.sent[4:], true) {
-			t.Errorf("the origin saw an agent sent as %v, want the public address's four alone", origin.sent)
+		// Text that is no address reaches no one, so past the public address's four
+		// come the four zoned lookups alone.
+		if len(origin.sent) != 8 || slices.Contains(origin.sent[4:], true) {
+			t.Errorf("the origin saw an agent sent as %v, want the public address's four alone, then four without",
+				origin.sent)
 		}
 	}
 }

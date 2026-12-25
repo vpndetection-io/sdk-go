@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -117,9 +118,12 @@ func New(opts ...Option) (*Client, error) {
 
 // Lookup classifies one address.
 //
-// A bogon is answered locally and never reaches the network. Everything else is
-// served, then cached for this client. Treat the answer as read only: repeat
-// lookups of one address hand back the same cached pointers.
+// A bogon is answered locally and never reaches the network. Any other IPv4 or
+// IPv6 address is served, then cached for this client. Treat the answer as read
+// only: repeat lookups of one address hand back the same cached pointers.
+//
+// Text that is no IP address, such as a host name, a range or an address with
+// its port, is a KindBadRequest *Error whose StatusCode is 0: nothing is sent.
 //
 // Calls that miss the cache while a request for their address is in flight, a
 // batch's included, await that request rather than sending their own, and take
@@ -160,6 +164,11 @@ func (c *Client) lookup(ctx context.Context, ip string, opts []LookupOption) (*R
 	ip = canonical(ip)
 	if IsBogon(ip) {
 		return bogonResult(ip), nil
+	}
+	// The address is a path of its own on the API, so other text reaches another
+	// call, and "myip" answers for the caller.
+	if _, err := netip.ParseAddr(ip); err != nil {
+		return nil, &Error{Kind: KindBadRequest, Message: "not a valid IP address"}
 	}
 	key := answerKey{ip: ip, agent: call.agent}
 	ctx = call.carry(ctx)

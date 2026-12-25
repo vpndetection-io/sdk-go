@@ -685,6 +685,15 @@ type corpusData struct {
 		IPs     []string `json:"ips"`
 		Why     string   `json:"why"`
 	} `json:"ipv6Spellings"`
+	NotAddresses struct {
+		Texts  []string `json:"texts"`
+		Expect struct {
+			Kind      string `json:"kind"`
+			Retryable bool   `json:"retryable"`
+			Requests  int    `json:"requests"`
+			Message   string `json:"message"`
+		} `json:"expect"`
+	} `json:"notAddresses"`
 	BogonResponse corpusBogon `json:"bogonResponse"`
 	Lookup        []struct {
 		Name   string          `json:"name"`
