@@ -88,18 +88,34 @@ function publishedVersions() {
             return 1
         fi
         versions=""
+    elif [ -z "${versions// /}" ] && ! proxyListsNothingElse ; then
+        echo "==> FAILED: the module proxy answered with no list of versions of ${MODULE}" >&2
+        rm -rf "$probe"
+        return 1
     fi
     rm -rf "$probe"
     echo "$versions" | tr -s ' ' | sed 's/ $//'
 }
 
-# What the first proxy GOPROXY names answers about the module: an HTTP status,
-# or 000 where nothing answered.
+# Whether the proxy's list of the module holds nothing but versions. A block or
+# maintenance page answers 200 too, and `go list` reads one as no versions at all.
+function proxyListsNothingElse() {
+    local list
+    list="$(curl -s --max-time 60 "$(listURL)")" || return 1
+    ! grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "$list"
+}
+
+# What the first proxy GOPROXY names, or the public one where it names none,
+# answers about the module: an HTTP status, or 000 where nothing answered.
 function proxyStatus() {
+    curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$(listURL)" || true
+}
+
+function listURL() {
     local proxy
-    proxy="$(go env GOPROXY)"
-    proxy="${proxy%%[,|]*}"
-    curl -s -o /dev/null -w '%{http_code}' --max-time 60 "${proxy%/}/${MODULE}/@v/list" || true
+    proxy="$(go env GOPROXY | tr ',|' '\n\n' | grep -m1 '^http' || true)"
+    proxy="${proxy:-https://proxy.golang.org}"
+    echo "${proxy%/}/${MODULE}/@v/list"
 }
 
 function requiredVersion() {
