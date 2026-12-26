@@ -97,12 +97,17 @@ function publishedVersions() {
     echo "$versions" | tr -s ' ' | sed 's/ $//'
 }
 
-# Whether the proxy's list of the module holds nothing but versions. A block or
-# maintenance page answers 200 too, and `go list` reads one as no versions at all.
+# Whether the proxy has no list of the module's versions, as for a major nobody has
+# tagged yet, or one holding nothing but versions. A block or maintenance page
+# answers 200 too, and `go list` reads one as no versions at all.
 function proxyListsNothingElse() {
-    local list
-    list="$(curl -s --max-time 60 "$(listURL)")" || return 1
-    ! grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "$list"
+    local answer
+    answer="$(curl -s -w '\n%{http_code}' --max-time 60 "$(listURL)")" || return 1
+    case "${answer##*$'\n'}" in
+        404 | 410) return 0 ;;
+        200) ! grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "${answer%$'\n'*}" ;;
+        *) return 1 ;;
+    esac
 }
 
 # What the first proxy GOPROXY names, or the public one where it names none,
