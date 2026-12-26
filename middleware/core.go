@@ -66,9 +66,9 @@ type Lookup struct {
 	// AgentWithheld reports that AllowBots is on, the address is public and the
 	// request's User-Agent named a crawler, but the lookup went without it: the
 	// address was past MaxAgentsPerAddress crawler agents this hour, or the name
-	// came after the 1,024 bytes an agent is cut to. Read it before taking an
-	// answer with no UserAgent for a plan that serves no verdict, since here none
-	// was asked for.
+	// came after the 1,024 bytes an agent is cut to, within its first 8 KiB.
+	// Read it before taking an answer with no UserAgent for a plan that serves no
+	// verdict, since here none was asked for.
 	AgentWithheld bool
 }
 
