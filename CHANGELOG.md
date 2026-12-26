@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.5.0 - 2026-12-26
+
+### Features
+
+- Middleware: say when a crawler's agent was withheld from the lookup ([`17c8e88`](https://github.com/vpndetection-io/sdk-go/commit/17c8e8874fa95f7c55be3c9381ba053a3a72d720))
+
+### Fixes
+
+- Middleware: recognize 8 more crawlers ([`2885274`](https://github.com/vpndetection-io/sdk-go/commit/2885274d8830987794b83c9792d4eead79455187))
+
 ## 6.4.0 - 2026-12-25
 
 ### Fixes
