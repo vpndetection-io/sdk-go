@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -114,10 +115,10 @@ type Options[Req any] struct {
 	// Skip claims a request, so it is never classified.
 	Skip func(request Req) bool
 	// Logger receives the warnings, and a line for a failed lookup: at error
-	// level a spent quota or capped answer (quota_exceeded) and a refused key
-	// (unauthorized, forbidden), and as a warning a network, server_error or
-	// rate_limited failure. Each of those three is logged at most once a minute.
-	// Defaults to slog.Default().
+	// level a spent quota or capped answer (quota_exceeded), a refused key
+	// (unauthorized, forbidden) and a base URL that answers 404, and as a
+	// warning a network, server_error or rate_limited failure. Each of those
+	// three is logged at most once a minute. Defaults to slog.Default().
 	Logger *slog.Logger
 	// AllowBots sends the request's own User-Agent header, its first 1,024
 	// bytes, with its lookup when it names a crawler and the client address is
@@ -289,7 +290,7 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 		// A visitor who went away canceled their own lookup: nothing failed,
 		// and a visitor can do that at will.
 		if !errors.Is(ctx.Err(), context.Canceled) {
-			c.logFailure(ctx, err)
+			c.logFailure(ctx, ip, err)
 		}
 		return &Lookup{IP: ip, Err: err, Blocked: c.failClosed, AgentWithheld: claim.withheld}, nil
 	}
@@ -320,9 +321,10 @@ func (c *Core[Req]) EvaluateAgent(ctx context.Context, request Req, userAgent st
 
 // logFailure is the one signal a site that fails open gets that its requests are
 // not being checked. Beyond a spent quota's own message, a line names the kind
-// of failure alone: never the error's text, the address or anything of the
-// request. A bad_request is logged nowhere, since a visitor can cause one.
-func (c *Core[Req]) logFailure(ctx context.Context, err error) {
+// of failure, and a 404's status, alone: never the error's text, the address or
+// anything of the request. A bad_request is logged nowhere else, since a
+// visitor can cause one.
+func (c *Core[Req]) logFailure(ctx context.Context, ip string, err error) {
 	var apiErr *vpndetection.Error
 	if !errors.As(err, &apiErr) {
 		return
@@ -341,6 +343,16 @@ func (c *Core[Req]) logFailure(ctx context.Context, err error) {
 			c.logger.ErrorContext(ctx, fmt.Sprintf("vpndetection: a lookup failed with %s: the API refused "+
 				"this API key, so requests are not being checked. This one was %s, with nothing attached. "+
 				"Set a key that works (logged at most once a minute).", apiErr.Kind, outcome))
+		}
+	case vpndetection.KindBadRequest:
+		// The API answers no address with a 404, so the base URL is wrong and
+		// nobody is checked. A zoned address is sent with its zone, free text a
+		// visitor may write, and a gateway may answer that path 404.
+		if apiErr.StatusCode == http.StatusNotFound && !strings.Contains(ip, "%") && c.refused.open(c.now()) {
+			c.logger.ErrorContext(ctx, fmt.Sprintf("vpndetection: a lookup failed with %s: it was answered "+
+				"with a 404, which the API answers no address with, so requests are not being checked. This "+
+				"one was %s, with nothing attached. Check the base URL (logged at most once a minute).",
+				apiErr.Kind, outcome))
 		}
 	case vpndetection.KindNetwork, vpndetection.KindServerError, vpndetection.KindRateLimited:
 		if c.failed.open(c.now()) {

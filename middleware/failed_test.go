@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	vpndetection "github.com/vpndetection-io/sdk-go/v6"
@@ -210,6 +211,65 @@ func TestEachSortOfFailureKeepsItsOwnClock(t *testing.T) {
 	checkLine(t, got[0], "error", "unauthorized", "let through")
 	checkLine(t, got[1], "warn", "server_error", "let through")
 	checkLine(t, got[2], "error", "quota_exceeded", "lookup failed")
+}
+
+// The wrong base URL is on the refused key's clock, so the two are one line.
+func TestAWrongBaseURLSharesTheRefusedKeysClock(t *testing.T) {
+	var requests atomic.Int32
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		status := http.StatusNotFound
+		if requests.Add(1) > 1 {
+			status = http.StatusUnauthorized
+		}
+		respond(w, failureCase{Status: status})
+	}))
+	t.Cleanup(origin.Close)
+	log := &journal{}
+	core, err := middleware.New(middleware.Options[string]{
+		APIKey: "key", BaseURL: origin.URL, Logger: slog.New(log),
+	}, func(string) string { return "146.70.116.130" })
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	for range 2 {
+		if lookup, err := core.Evaluate(t.Context(), "request"); err != nil || lookup.Err == nil {
+			t.Fatalf("Evaluate = %+v, %v, want a failed lookup", lookup, err)
+		}
+	}
+	got := log.seen()
+	if len(got) != 1 {
+		t.Fatalf("logged %q, want the 404's line alone", got)
+	}
+	checkLine(t, got[0], "error", "404", "let through")
+}
+
+// A visitor who writes the header an address is read from chooses its zone, which
+// is sent with it, so a 404 to it says nothing of the base URL.
+func TestA404ToAZonedAddressIsNotLogged(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		respond(w, failureCase{Status: http.StatusNotFound})
+	}))
+	t.Cleanup(origin.Close)
+	log := &journal{}
+	core, err := middleware.New(middleware.Options[string]{
+		APIKey: "key", BaseURL: origin.URL, Logger: slog.New(log),
+	}, func(ip string) string { return ip })
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	evaluate := func(ip string) {
+		if lookup, err := core.Evaluate(t.Context(), ip); err != nil || lookup.Err == nil {
+			t.Fatalf("Evaluate(%q) = %+v, %v, want a failed lookup", ip, lookup, err)
+		}
+	}
+	evaluate("2606:4700:4700::1111%x/y")
+	if got := log.seen(); len(got) != 0 {
+		t.Errorf("logged %q for a zoned address", got)
+	}
+	evaluate("2606:4700:4700::1111")
+	if got := log.seen(); len(got) != 1 {
+		t.Errorf("logged %q, want the plain address's 404 said", got)
+	}
 }
 
 func TestAnUnreachableAPIIsAWarning(t *testing.T) {
