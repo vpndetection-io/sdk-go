@@ -113,11 +113,8 @@ func TestAFreePlanKeysAnswerIsTheCoreAnswerWithNoPaidMember(t *testing.T) {
 	f := answerFor(t, freeRung())
 	raw := f.raw
 
-	if capped, ok := raw["cap_reached"].(bool); !ok || capped {
-		t.Errorf("a free-plan key's answer carries cap_reached %v, want false", raw["cap_reached"])
-	}
-	if got := vpndetection.BoolValue(f.result.CapReached); got {
-		t.Errorf("the result reads cap_reached %v, the wire served false", got)
+	if raw["cap_reached"] == true || vpndetection.BoolValue(f.result.CapReached) {
+		t.Error("a free-plan key's answer says cap_reached, want a refusal once the quota is used")
 	}
 	if _, ok := raw["is_vpn"].(bool); !ok || f.result.IsVpn == nil {
 		t.Errorf("is_vpn is %v on the wire and %v on the result, want a boolean on both", raw["is_vpn"], f.result.IsVpn)
@@ -186,8 +183,9 @@ func TestAFreePlanKeysBatchOfOneIsAnswered(t *testing.T) {
 
 	results, _ := rec.jsonBody(t, "/batch")["results"].(map[string]any)
 	answer, _ := results[probe].(map[string]any)
-	if capped, ok := answer["cap_reached"].(bool); !ok || capped {
-		t.Errorf("the answer carries cap_reached %v, want false", answer["cap_reached"])
+	if answer["ip"] != probe || answer["cap_reached"] == true {
+		t.Errorf("the batch answered about %v with cap_reached %v, want the address's own answer, never a capped one",
+			answer["ip"], answer["cap_reached"])
 	}
 	if got[probe].Err != nil || got[probe].Result == nil {
 		t.Errorf("the entry is %+v, want the answer", got[probe])

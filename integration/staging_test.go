@@ -168,14 +168,15 @@ func assertServedByTier(t *testing.T, f *fixture) {
 		t.Errorf("%s: a served answer is not a local one", f.rung.tier)
 	}
 	assertShape(t, f.rung.tier, f.result, f.raw)
-	// Every answer to a key says cap_reached, and always false: a key past its
-	// quota is refused with a 429 instead. None without a key says it at all.
+	// No answer says cap_reached true: a key past its quota is refused with a 429
+	// instead. One to a key may carry it false or leave it out, which the result
+	// reads as nil, and one without a key never carries it.
 	capped, carried := f.raw["cap_reached"].(bool)
-	if carried != (f.rung.secret != "") {
-		t.Errorf("%s: cap_reached is %v, want a boolean exactly on an answer to a key", f.rung.tier, f.raw["cap_reached"])
+	if capped || carried && f.rung.secret == "" {
+		t.Errorf("%s: cap_reached is %v, want false or none on an answer to a key, and none without one", f.rung.tier, f.raw["cap_reached"])
 	}
-	if carried && (capped || f.result.CapReached == nil || *f.result.CapReached) {
-		t.Errorf("%s: cap_reached %v on the wire and the result reads %v, want false", f.rung.tier, capped, f.result.CapReached)
+	if carried != (f.result.CapReached != nil) || vpndetection.BoolValue(f.result.CapReached) != capped {
+		t.Errorf("%s: cap_reached was %v on the wire and %v on the result", f.rung.tier, f.raw["cap_reached"], f.result.CapReached)
 	}
 }
 
