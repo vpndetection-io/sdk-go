@@ -610,9 +610,13 @@ func WithBaseURL(rawURL string) Option {
 		parsed, err := url.Parse(rawURL)
 		// Neither the URL nor what the parser says of it, which quotes parts of
 		// it, is repeated: a password can show in either, with or without an @.
-		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return errors.New("the base url needs a scheme, a host, a port that is a number and any user " +
-				"and password percent-encoded (it is not repeated, since it may hold them)")
+		// An @ past the host is what an unencoded /, ? or # in one leaves: the
+		// host ends there, and requests would go to the user name.
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" ||
+			strings.Contains(parsed.EscapedPath()+parsed.RawQuery+parsed.EscapedFragment(), "@") {
+			return errors.New("the base url needs a scheme, a host, a port that is a number, any user and " +
+				"password percent-encoded and no bare @ after the host (it is not repeated, since it may " +
+				"hold them)")
 		}
 		// Every path appended starts with a slash, and a second one is another
 		// path, which the API answers with a redirect this client never follows.

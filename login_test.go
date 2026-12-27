@@ -88,6 +88,11 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 		"https://alice:s3cretpw/x@api.example.test",
 		"//alice:s3cretpw@api.example.test",
 		"https://alice:s3cretpw",
+		// An unencoded /, ? or # ends the host early, and the rest reads as a path.
+		"https://alice:12/s3cretpw@api.example.test",
+		"https://s3crettoken/x@api.example.test",
+		"https://alice:12?s3cretpw@api.example.test",
+		"https://alice:12#s3cretpw@api.example.test",
 	} {
 		_, err := New(WithBaseURL(base))
 		if err == nil {
