@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.5.1 - 2026-12-27
+
+### Fixes
+
+- Middleware: recognize 4 more crawlers ([`a13666e`](https://github.com/vpndetection-io/sdk-go/commit/a13666e961990e986c99b06cef7bafbdcfd62e26))
+- Keep a download link out of the error when its redirect cannot be read ([`0278f57`](https://github.com/vpndetection-io/sdk-go/commit/0278f57e530c451dc3e1dd957e5c66d71f7061e6))
+- Keep a base URL's login out of errors, printed clients and sign-in links ([`ea13620`](https://github.com/vpndetection-io/sdk-go/commit/ea136205c5693baad3696c23a5876846206621ca))
+- Middleware: log a lookup answered with a 404, the sign of a wrong base URL ([`ea6241b`](https://github.com/vpndetection-io/sdk-go/commit/ea6241bad789cd7435fb6fbce26dd5abd0022175))
+- Middleware: count a User-Agent over 16 KB as naming a withheld crawler ([`ab296cc`](https://github.com/vpndetection-io/sdk-go/commit/ab296ccf6cc31c4576ce338fb0e701a0a891251d))
+- Send the API key to no other origin on a redirect ([`17b9b66`](https://github.com/vpndetection-io/sdk-go/commit/17b9b66e3921dae4dc0665260e9a607e4c01ef01))
+- Refuse a base URL with an @ after its host ([`85491b7`](https://github.com/vpndetection-io/sdk-go/commit/85491b75434db6f047244425fa9f8f7c01a3b100))
+
 ## 6.5.0 - 2026-12-26
 
 ### Features
