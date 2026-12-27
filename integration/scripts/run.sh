@@ -102,7 +102,7 @@ function publishedVersions() {
 # answers 200 too, and `go list` reads one as no versions at all.
 function proxyListsNothingElse() {
     local answer
-    answer="$(curl -s -w '\n%{http_code}' --max-time 60 "$(listURL)")" || return 1
+    answer="$(curl -sL -w '\n%{http_code}' --max-time 60 "$(listURL)")" || return 1
     case "${answer##*$'\n'}" in
         404 | 410) return 0 ;;
         200) ! grep -qvE '^(v[0-9]+\.[0-9]+\.[0-9]+.*)?$' <<< "${answer%$'\n'*}" ;;
@@ -113,12 +113,13 @@ function proxyListsNothingElse() {
 # What the first proxy GOPROXY names, or the public one where it names none,
 # answers about the module: an HTTP status, or 000 where nothing answered.
 function proxyStatus() {
-    curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$(listURL)" || true
+    curl -sL -o /dev/null -w '%{http_code}' --max-time 60 "$(listURL)" || true
 }
 
 function listURL() {
     local proxy
-    proxy="$(go env GOPROXY | tr ',|' '\n\n' | grep -m1 '^http' || true)"
+    # On the go at hand: one that must first download the go.mod's own prints nothing where it cannot.
+    proxy="$(GOTOOLCHAIN=local go env GOPROXY | tr ',|' '\n\n' | grep -m1 '^http' || true)"
     proxy="${proxy:-https://proxy.golang.org}"
     echo "${proxy%/}/${MODULE}/@v/list"
 }
