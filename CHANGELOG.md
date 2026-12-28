@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.6.0 - 2026-12-28
+
+### Features
+
+- Take API spec 2026.12.28: how a proxy address matched ([`ca38003`](https://github.com/vpndetection-io/sdk-go/commit/ca38003865cee7c0af5fb521c9d7435fd2150a74))
+
+### Fixes
+
+- Middleware: recognize five more crawlers ([`580fd65`](https://github.com/vpndetection-io/sdk-go/commit/580fd654852d237f7175a8b6dcf1a51486874321))
+- Keep over-long batch lines from failing the addresses sent with them ([`41249ca`](https://github.com/vpndetection-io/sdk-go/commit/41249ca5d87357773c49e18bc72a5e821981ce2b))
+- Hand back a download link only when it is a whole URL ([`500b04a`](https://github.com/vpndetection-io/sdk-go/commit/500b04aa9b0cf99bce954158c070e372b5342115))
+- Send no token or code to another origin on a redirect ([`a48f27b`](https://github.com/vpndetection-io/sdk-go/commit/a48f27bae46ac14ff72bec55b904ea2c32b45f64))
+- Middleware: hide the API key when its options are printed ([`a1c2380`](https://github.com/vpndetection-io/sdk-go/commit/a1c23808f2e9b0cd71b69371aaabcf713c28e350))
+
 ## 6.5.1 - 2026-12-27
 
 ### Fixes
