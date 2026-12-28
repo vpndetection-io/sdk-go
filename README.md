@@ -136,7 +136,7 @@ for ip, answer := range answers {
 }
 ```
 
-The map is keyed by the address as you wrote it, and one that appears twice in the list is looked up once. An address that fails has its own `Err` and the others keep their answers. If your quota runs out partway, you keep every answer that came before. A long list goes out in chunks, several at a time. `vpndetection.Concurrency(2)` as a last argument makes it gentler, and `Retries` and `Timeout` can go there too, or on a single `Lookup`.
+The map is keyed by the address as you wrote it, and one that appears twice in the list is looked up once. An address that fails has its own `Err` and the others keep their answers. If your quota runs out partway, you keep every answer that came before. A long list goes out in chunks of up to 1,000 addresses and 3 MB, several at a time, so one very long line in your log doesn't fail the others. `vpndetection.Concurrency(2)` as a last argument makes it gentler, and `Retries` and `Timeout` can go there too, or on a single `Lookup`.
 
 ## Ask whether a crawler is real
 
@@ -158,7 +158,7 @@ A real one is `VerdictVerified`. `VerdictUnverifiable` and `VerdictNotBot` are t
 | Remembers answers | 10,000 addresses, an hour each | `WithCache(50_000, 6*time.Hour)`, `WithoutCache()` |
 | Tries again | twice, after a rate limit, a server error or a network failure | `WithRetries(n)`, or `Retries(n)` on one call |
 | Gives up on one try | after 30 seconds | `Timeout(d)` on one call, or `WithHTTPClient` with a `Timeout` |
-| Sends a list | eight chunks at a time, of up to 1,000 addresses | `WithConcurrency(n)`, or `Concurrency(n)` on one call |
+| Sends a list | eight chunks at a time, of up to 1,000 addresses and 3 MB | `WithConcurrency(n)`, or `Concurrency(n)` on one call |
 | Answers a private address | at once, with no request and `IsBogon` true | nothing; `vpndetection.IsBogon(ip)` is the same check alone |
 
 Write the unit in `WithCache`. A bare `3600` is 3.6 microseconds, so nothing is remembered and every call is a lookup. If you pass an `http.Client` of your own, set its `Timeout`, because your context ends only your wait and not the request behind it. Without one, a request that hangs is never dropped, and every later lookup of that address waits for the same one.
