@@ -21,6 +21,8 @@ func TestPrintedOptionsHoldNoKeyAndNoLogin(t *testing.T) {
 		"", "https://alice:s3cretpw@api.example.test", "https://s3crettoken@api.example.test",
 		"https://alice:12/s3cretpw@api.example.test", "//alice:s3cretpw@api.example.test",
 		"https://alice:s3cretpw@bad host",
+		"https://alice:p@s3cret/pw@api.example.test", "https://alice:p@s3cret?pw@api.example.test",
+		"https://alice:p@s3cret#pw@api.example.test",
 	} {
 		options := middleware.Options[string]{APIKey: "s3cretkey", BaseURL: base, Timeout: 3 * time.Second}
 		var logged bytes.Buffer

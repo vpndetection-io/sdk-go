@@ -11,7 +11,8 @@ const hidden = "[redacted]"
 // Format prints the options with APIKey, and a user and password in BaseURL,
 // hidden, so that logging them gives neither away. A type that embeds Options,
 // an adapter's included, prints as the Options it embeds, unless it has a
-// Format of its own.
+// Format of its own. fmt cannot call a method through an unexported field, so a
+// struct holding Options in one still prints them whole.
 func (o Options[Req]) Format(state fmt.State, verb rune) {
 	// The same fields without this method, or printing them would come back here.
 	type options Options[Req]
@@ -34,5 +35,10 @@ func withoutLogin(baseURL string) string {
 		return hidden
 	}
 	parsed.User = nil
-	return parsed.String()
+	// A password with a bare @ and then a /, ? or # leaves the rest of itself
+	// after the host.
+	if shown := parsed.String(); !strings.Contains(shown, "@") {
+		return shown
+	}
+	return hidden
 }
