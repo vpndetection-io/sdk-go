@@ -36,7 +36,6 @@ func TestAFailedDownloadNeverPrintsTheLink(t *testing.T) {
 	const signature = "?X-Amz-Signature=secretsignature"
 	cases := map[string]string{
 		"refused":          "http://127.0.0.1:1/files/bogon_ip_v1.csv.gz" + signature,
-		"unknown scheme":   "ftp://s3.example.test/files/x" + signature,
 		"unparseable":      "http://[bad/files/x" + signature,
 		"unparseable path": "http://127.0.0.1:1/%zz" + signature,
 	}
@@ -96,5 +95,46 @@ func TestAFailedDownloadNamesTheHostAndKeepsItsCause(t *testing.T) {
 	var failed *url.Error
 	if !errors.As(err, &failed) || failed.URL != "http://s3.example.test" {
 		t.Errorf("error %v, want a *url.Error naming the host alone", err)
+	}
+}
+
+// A link is handed back only whole, its scheme and host named: anything else
+// means something only to whoever resolves it, which the caller handed the link
+// cannot. Refused as an empty Location is.
+func TestOnlyAWholeHTTPLinkIsHandedBack(t *testing.T) {
+	const signed = "?X-Amz-Signature=secretsignature"
+	ask := func(location string) (string, int, error) {
+		stub := newStub(map[string]stubRoute{
+			pathLink: {status: http.StatusFound, headers: map[string]string{"Location": location}},
+		})
+		client := newTestClient(t, stub, WithRetries(1))
+		link, err := client.Database.DownloadURL(t.Context(), "bogon_ip_v1", FormatCSVGZ)
+		return link, stub.count(), err
+	}
+
+	for _, location := range []string{
+		"/dl/x" + signed, "//s3.example.test/x" + signed, "x" + signed, "dl/x" + signed, "http:x" + signed,
+		"https:/x" + signed, "https:///x" + signed, "http://:80/x" + signed, "ftp://s3.example.test/x" + signed,
+	} {
+		link, asked, err := ask(location)
+		var apiErr *Error
+		if link != "" || !errors.As(err, &apiErr) || apiErr.Kind != KindServerError ||
+			apiErr.StatusCode != http.StatusFound {
+			t.Errorf("%s: handed back %q and %v, want a server_error", location, link, err)
+			continue
+		}
+		if asked != 2 {
+			t.Errorf("%s: asked %d time(s), want it retried once", location, asked)
+		}
+		assertNoSignature(t, err)
+	}
+
+	for _, location := range []string{
+		"https://s3.example.test/x" + signed, "HTTP://s3.example.test:9000/x" + signed,
+		"http://[::1]:9000/x" + signed,
+	} {
+		if link, _, err := ask(location); err != nil || link != location {
+			t.Errorf("%s: handed back %q and %v, want it as served", location, link, err)
+		}
 	}
 }

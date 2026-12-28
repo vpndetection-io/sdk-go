@@ -141,14 +141,21 @@ func (d *DatabaseAPI) downloadURL(
 		}
 		location := res.Header.Get("Location")
 		if location == "" {
-			return "", &Error{
-				Kind:       KindServerError,
-				Message:    "redirect carried no Location header",
-				StatusCode: res.StatusCode,
-			}
+			return "", unreadable(res.StatusCode, "redirect carried no Location header")
+		}
+		if !wholeURL(location) {
+			return "", unreadable(res.StatusCode, "redirect carried no whole http(s) URL in its Location header")
 		}
 		return location, nil
 	})
+}
+
+// wholeURL reports whether link names an http or https scheme and a host. A
+// relative or scheme-less one means something only to whoever resolves it, which
+// a caller handed the link cannot.
+func wholeURL(link string) bool {
+	parsed, err := url.Parse(link)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Hostname() != ""
 }
 
 // Download streams one dataset file into dst and returns the bytes written.
