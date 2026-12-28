@@ -1210,7 +1210,9 @@ type LookupResponse struct {
 	// Bot Whose bot it is, what it does, and whether to believe it. `{}` when `is_bot` is `false`. From the `scale` tier.
 	Bot *BotDetail `json:"bot,omitempty"`
 
-	// CapReached Always `false`. A key past its quota gets a `429` and no answer, so there is nothing to test here. The field stays for clients that already read it.
+	// CapReached `true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.
+	//
+	// Deprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error.
 	CapReached *bool `json:"cap_reached,omitempty"`
 
 	// Carrier Which phone network it is. `{}` when `is_carrier` is `false`. From the `scale` tier.
@@ -1271,7 +1273,7 @@ type LookupResponse struct {
 	// IsIspproxy Whether an ISP proxy service sold the address, or ran on it, in the last 90 days: a server in a datacenter, on addresses that an internet provider registers or announces, so that it passes for a home connection. From the `scale` tier.
 	IsIspproxy *bool `json:"is_ispproxy,omitempty"`
 
-	// IsMobproxy Whether the address was in a mobile proxy network in the last 90 days. Phones share addresses by the thousand, so one phone lent to strangers marks all the others. From the `scale` tier.
+	// IsMobproxy Whether the address was in a mobile proxy network in the last 90 days or, for IPv6, whether another address of the same phone was in the last 7. Phones share IPv4 addresses by the thousand, so one phone lent to strangers marks all the others. From the `scale` tier.
 	IsMobproxy *bool `json:"is_mobproxy,omitempty"`
 
 	// IsPubproxy Whether a public proxy, one that anybody can use, listened on the address or sent its traffic out from it in the last 90 days. From the `scale` tier.
@@ -1280,7 +1282,7 @@ type LookupResponse struct {
 	// IsRelay Whether the visitor comes through a privacy relay, such as iCloud Private Relay, or through a company gateway, such as Zscaler. iPhone users or a whole office can share such an address, so let them through before you test any other flag. On every plan.
 	IsRelay *bool `json:"is_relay,omitempty"`
 
-	// IsResproxy Whether the address was in a residential proxy network in the last 90 days. It is usually somebody's home connection, lent to strangers, often without its owner knowing, and by now it may be another household's. Ask for more before you refuse. From the `scale` tier.
+	// IsResproxy Whether the address was in a residential proxy network in the last 90 days or, for IPv6, whether another address in the same home was in the last 7. It is usually somebody's home connection, lent to strangers, often without its owner knowing, and by now it may be another household's. Ask for more before you refuse. From the `scale` tier.
 	IsResproxy *bool `json:"is_resproxy,omitempty"`
 
 	// IsSatellite Whether the address belongs to a satellite internet operator, such as Starlink: a home far from any cable, a ship, a plane. Many people share few addresses there, as on a phone network. From the `scale` tier.
@@ -1393,27 +1395,32 @@ type OauthMetadata struct {
 	TokenEndpointAuthMethodsSupported *[]string `json:"token_endpoint_auth_methods_supported,omitempty"`
 }
 
-// ProxyDetail Which proxy network had the address, and how steadily, over the last 90 days. An address in steady use and one that was seen a single time both set the flag, and these numbers tell them apart. The object is `{}` when the flag is `false`, which it becomes 90 days after `last_seen`. On the `max` tier.
+// ProxyDetail Which proxy network had the address, and how steadily, over the last 90 days. An address in steady use and one that was seen a single time both set the flag, and these numbers tell them apart. An IPv6 address can also match because of its neighbors in the same home or phone: `match` says when, and the numbers are then the whole block's. The object is `{}` when the flag is `false`, which it becomes 90 days after `last_seen`, or 7 when `match` is `block`. On the `max` tier.
 type ProxyDetail struct {
-	// FirstSeen The first of the last 90 days on which a proxy network had the address. It may have had it before that too.
+	// FirstSeen The first of the last 90 days on which a proxy network had the address. It may have had it before that too. When `match` is `block`, the first of the last 7 days on which one had the block.
 	//
 	// Example: 2026-06-14
 	FirstSeen *openapi_types.Date `json:"first_seen,omitempty"`
 
-	// Hits How many times the address turned up in a proxy network over the 90 days.
+	// Hits How many times the address turned up in a proxy network over the 90 days, or its block over the 7 when `match` is `block`.
 	//
 	// Example: 142
 	Hits *int `json:"hits,omitempty"`
 
-	// HitsDaysPct On what share of the 90 days, in percent, the address was in the proxy network that had it the most: `100` is every day, `1` a single one.
+	// HitsDaysPct On what share of the 90 days, in percent, the address was in the proxy network that had it the most: `100` is every day, `1` a single one. When `match` is `block`, it is the block's share of the 7 days, so a single day is `14`.
 	//
 	// Example: 63
 	HitsDaysPct *int `json:"hits_days_pct,omitempty"`
 
-	// LastSeen The last day a proxy network had the address, never more than 90 days ago. The longer ago, the likelier that somebody else has the address now.
+	// LastSeen The last day a proxy network had the address, never more than 90 days ago. The longer ago, the likelier that somebody else has the address now. When `match` is `block`, the last day one had the block, never more than 7 days ago.
 	//
 	// Example: 2026-09-02
 	LastSeen *openapi_types.Date `json:"last_seen,omitempty"`
+
+	// Match How the address matched, on `resproxy` and `mobproxy` alone. With `address`, this exact address was in the proxy network in the last 90 days. With `block`, another address in the same home's or phone's block (its IPv6 /64) was, in the last 7 days, and the other fields describe that block over those 7 days. An IPv4 address only ever matches as `address`.
+	//
+	// Example: address
+	Match *string `json:"match,omitempty"`
 
 	// Provider The proxy network's ID. When several had the address, this is the one that had it on the most days. It is empty when we can't say which it was.
 	//
@@ -1425,7 +1432,7 @@ type ProxyDetail struct {
 	// Example: Bright Data
 	ProviderName *string `json:"provider_name,omitempty"`
 
-	// ProvidersNum How many different proxy networks had the address over the 90 days.
+	// ProvidersNum How many different proxy networks had the address over the 90 days, or its block over the 7 when `match` is `block`.
 	//
 	// Example: 2
 	ProvidersNum *int `json:"providers_num,omitempty"`
@@ -1643,13 +1650,13 @@ type UserAgentVerdict struct {
 	// Example: bot
 	Kind string `json:"kind"`
 
-	// Verdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
+	// Verdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against, or an address that may still be its operator's. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
 	//
 	// Example: verified
 	Verdict UserAgentVerdictVerdict `json:"verdict"`
 }
 
-// UserAgentVerdictVerdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
+// UserAgentVerdictVerdict `verified`: a bot whose operator vouches for this address, so it is what it says. `spoofed`: it uses the name of a bot whose operator vouches for other addresses, and not for this one. `unverifiable`: a bot, with nothing published to check it against, or an address that may still be its operator's. `not_bot`: it doesn't say it is a bot. A script may not say so either, so read `kind` as well.
 //
 // Example: verified
 type UserAgentVerdictVerdict string

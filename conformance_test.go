@@ -741,6 +741,7 @@ type corpusData struct {
 		Cases []struct {
 			Name   string          `json:"name"`
 			Call   string          `json:"call"`
+			Target string          `json:"target"`
 			Answer json.RawMessage `json:"answer"`
 			Expect map[string]any  `json:"expect"`
 		} `json:"cases"`
@@ -871,6 +872,8 @@ func TestAClosedVocabularyHandsBackAValueItWasNotBuiltWith(t *testing.T) {
 		path string
 		call func(*Client) (any, error)
 	}{
+		// The one call with a target, which is its path, filled in below.
+		"lookup":        {"", nil},
 		"myEntitlement": {"/api/v1/entitlement", func(c *Client) (any, error) { return c.MyEntitlement(t.Context()) }},
 		"listDatabases": {"/api/v1/database/list", func(c *Client) (any, error) {
 			list, err := c.Database.List(t.Context())
@@ -886,6 +889,10 @@ func TestAClosedVocabularyHandsBackAValueItWasNotBuiltWith(t *testing.T) {
 			call, ok := calls[c.Call]
 			if !ok {
 				t.Fatalf("no call for %q", c.Call)
+			}
+			if c.Call == "lookup" {
+				call.path = c.Target
+				call.call = func(client *Client) (any, error) { return client.Lookup(t.Context(), c.Target) }
 			}
 			var body any
 			if err := json.Unmarshal(c.Answer, &body); err != nil {

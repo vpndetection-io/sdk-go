@@ -10,15 +10,15 @@
 # SatelliteDetail.Asn stays an *int the same way. Spec 2026.11.23 gave the
 # first_seen and last_seen of the bot, SSH, SMTP, web, DNS resolver and
 # BitTorrent details format: date; they stay strings, each read as a day
-# (heldDates, decode.go). VpnDetail.method is declared in the spec as never
-# returned, and is not generated.
+# (heldDates, decode.go). Spec 2026.12.28 added ProxyDetail.match as an enum;
+# it is a string, so a value the spec does not list comes back as served. It
+# also deprecated cap_reached, whose action ends the description with its own
+# "Deprecated:" paragraph.
 overlay: 1.0.0
 info:
-  title: Public types held at their v5 shape, and VpnDetail.method left out
+  title: Public types held at their v5 shape
   version: 1.0.0
 actions:
-  - target: $.components.schemas.VpnDetail.properties.method
-    remove: true
   - target: $.components.schemas.Asn.required[?(@ == 'country')]
     remove: true
   - target: $.components.schemas.Asn.required[?(@ == 'rpki_status')]
@@ -51,3 +51,9 @@ actions:
     remove: true
   - target: $.components.schemas.BitTorrentDetail.properties.last_seen.format
     remove: true
+  - target: $.components.schemas.ProxyDetail.properties.match.enum
+    remove: true
+  - target: $.components.schemas.LookupResponse.properties.cap_reached
+    update:
+      deprecated: false
+      description: "`true` on an answer cut to the basics because a quota was used up, which the client returns as a CappedError.\n\nDeprecated: no answer carries it. A key past its quota is refused with a 429, a quota_exceeded Error."

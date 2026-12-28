@@ -84,6 +84,8 @@ if vpn := result.Vpn; vpn != nil && vpn.ProviderName != nil {
 }
 ```
 
+A residential or mobile proxy's `Match` says how the address matched: `address` is this address itself, and `block`, on IPv6 alone, another address in the same home's or phone's /64 in the last 7 days. The rest of the object then describes that block's days, so ask for more before you refuse on one.
+
 Treat an answer as read-only, too. Two lookups of one address share the same pointers out of the cache, so a program that changes `result.Location.Country` changes it for every goroutine that asks after it.
 
 ## When your deadline passes, the lookup goes on
