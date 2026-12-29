@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.6.1 - 2026-12-29
+
+### Fixes
+
+- Middleware: look up an address a proxy wrote with its port ([`9f6f8ef`](https://github.com/vpndetection-io/sdk-go/commit/9f6f8eff7810bec133424012a5cf1ceb5c42f4b7))
+- Middleware: recognize three more crawlers ([`667bf5b`](https://github.com/vpndetection-io/sdk-go/commit/667bf5b481578c969e342d9b1a7cc727c04730b4))
+- Say what to encode in a base URL that is refused for a bare @ ([`2efdc48`](https://github.com/vpndetection-io/sdk-go/commit/2efdc48abdd487fd3140e572b916ae115bdd6a7f))
+- Middleware: hide a password in a base URL that holds no @ ([`51fd5bc`](https://github.com/vpndetection-io/sdk-go/commit/51fd5bc8ec1f8a0bf066e2fc9d9116820d9bd08a))
+
 ## 6.6.0 - 2026-12-28
 
 ### Features
