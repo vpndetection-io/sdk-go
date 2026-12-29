@@ -50,7 +50,7 @@ func TestASelectorsTextThatIsNoAddressSendsNothing(t *testing.T) {
 	}))
 	t.Cleanup(origin.Close)
 	for _, failClosed := range []bool{false, true} {
-		for _, text := range []string{"myip", "batch", "example.com", "146.70.107.98:443"} {
+		for _, text := range []string{"myip", "batch", "example.com", "146.70.107.0/24"} {
 			var logged syncBuilder
 			core, err := middleware.New(middleware.Options[string]{
 				APIKey:         "key",

@@ -74,9 +74,10 @@ type corpusData struct {
 			Why       string          `json:"why"`
 			Condition json.RawMessage `json:"condition"`
 		} `json:"invalidConditions"`
-		Capped       quotaCase `json:"capped"`
-		QuotaSpent   quotaCase `json:"quotaSpent"`
-		BogonWarning struct {
+		ForwardedPort forwardedPort `json:"forwardedPort"`
+		Capped        quotaCase     `json:"capped"`
+		QuotaSpent    quotaCase     `json:"quotaSpent"`
+		BogonWarning  struct {
 			Why      string   `json:"why"`
 			IPs      []string `json:"ips"`
 			Warnings int      `json:"warnings"`

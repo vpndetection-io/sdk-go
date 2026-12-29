@@ -405,7 +405,7 @@ func TestAZonedAddressOrOtherTextEarnsNoAgent(t *testing.T) {
 				t.Errorf("agent %d was refused", n)
 			}
 		}
-		texts := []string{strings.Repeat("z", 8192), "66.249.66.1:443"}
+		texts := []string{strings.Repeat("z", 8192), "66.249.66.0/24"}
 		for n := range 4 {
 			texts = append(texts, fmt.Sprintf("%s%%zone%d", public, n))
 		}
