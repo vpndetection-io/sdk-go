@@ -144,8 +144,12 @@ func TestCorpusABaseURLWithARawLoginIsRefused(t *testing.T) {
 			t.Errorf("New(%q) built a client (%s)", base, c.Why)
 			continue
 		}
-		if !strings.Contains(err.Error(), "%40") {
-			t.Errorf("New(%q) said %q, want it to say to write an @ as %%40", base, err)
+		// Which @ is written %40 matters: a login's own, so written, leaves a URL
+		// that names the user as its host.
+		for _, advice := range []string{"leaving the @ before the host as it is", "an @ in a path as %40"} {
+			if !strings.Contains(err.Error(), advice) {
+				t.Errorf("New(%q) said %q, want it to say %q", base, err, advice)
+			}
 		}
 		assertNoLogin(t, base, chain(err))
 		// The message alone: the chain's %#v prints pointers, whose digits can

@@ -622,9 +622,9 @@ func WithBaseURL(rawURL string) Option {
 		// host ends there, and requests would go to the user name.
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" ||
 			strings.Contains(parsed.EscapedPath()+parsed.RawQuery+parsed.EscapedFragment(), "@") {
-			return errors.New("the base url needs a scheme, a host, a port that is a number, any user and " +
-				"password percent-encoded, and any @ after the host written as %40 (it is not repeated, " +
-				"since it may hold a password)")
+			return errors.New("the base url needs a scheme, a host, a port that is a number and no bare @ " +
+				"after the host: percent-encode any /, ? or # in a password, leaving the @ before the host as " +
+				"it is, and write an @ in a path as %40 (the url is not repeated, since it may hold a password)")
 		}
 		// Every path appended starts with a slash, and a second one is another
 		// path, which the API answers with a redirect this client never follows.
