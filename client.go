@@ -623,8 +623,8 @@ func WithBaseURL(rawURL string) Option {
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" ||
 			strings.Contains(parsed.EscapedPath()+parsed.RawQuery+parsed.EscapedFragment(), "@") {
 			return errors.New("the base url needs a scheme, a host, a port that is a number, any user and " +
-				"password percent-encoded and no bare @ after the host (it is not repeated, since it may " +
-				"hold them)")
+				"password percent-encoded, and any @ after the host written as %40 (it is not repeated, " +
+				"since it may hold a password)")
 		}
 		// Every path appended starts with a slash, and a second one is another
 		// path, which the API answers with a redirect this client never follows.

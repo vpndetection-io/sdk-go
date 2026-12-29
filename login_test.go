@@ -5,12 +5,14 @@ package vpndetection
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -101,6 +103,63 @@ func TestARefusedBaseURLDoesNotRepeatItsLogin(t *testing.T) {
 			continue
 		}
 		assertNoLogin(t, base, chain(err))
+	}
+}
+
+// The shared corpus's baseUrlLogin: a password holding a raw /, ? or # ends the
+// host early, so the key would be sent to the host the user name spells. Any
+// bare @ past the host is refused, the message says how to write one, and no part
+// of the URL is repeated.
+func TestCorpusABaseURLWithARawLoginIsRefused(t *testing.T) {
+	raw, err := os.ReadFile("testdata/testdata.json")
+	if err != nil {
+		t.Fatalf("reading the corpus: %v", err)
+	}
+	var data struct {
+		BaseURLLogin struct {
+			Why      string   `json:"why"`
+			Refused  []string `json:"refused"`
+			Accepted []string `json:"accepted"`
+		} `json:"baseUrlLogin"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatalf("parsing the corpus: %v", err)
+	}
+	c := data.BaseURLLogin
+	if len(c.Refused) == 0 || len(c.Accepted) == 0 {
+		t.Fatalf("the corpus carries %+v, want URLs refused and accepted", c)
+	}
+	refused := append(slices.Clone(c.Refused),
+		"https://alice:123@api.vpndetection.io/v1/@edge",
+		"https://proxy.example.test/v1/@edge",
+		`https://alice\123/456@api.vpndetection.io`,
+		`https://alice:123\456@api.vpndetection.io`,
+		`https://alice:123/\@api.vpndetection.io`,
+		"https://alice:123/456\u2028@api.vpndetection.io",
+		"https://alice:123/456\n@api.vpndetection.io",
+	)
+	for _, base := range refused {
+		client, err := New(WithAPIKey("key"), WithBaseURL(base))
+		if err == nil || client != nil {
+			t.Errorf("New(%q) built a client (%s)", base, c.Why)
+			continue
+		}
+		if !strings.Contains(err.Error(), "%40") {
+			t.Errorf("New(%q) said %q, want it to say to write an @ as %%40", base, err)
+		}
+		assertNoLogin(t, base, chain(err))
+		// The message alone: the chain's %#v prints pointers, whose digits can
+		// spell a part of the URL.
+		for _, part := range []string{"https", "123", "456", "12/3", "api.", ".io", "/v1", "proxy", "edge"} {
+			if strings.Contains(err.Error(), part) {
+				t.Errorf("New(%q) said %q, which holds %q of the URL", base, err, part)
+			}
+		}
+	}
+	for _, base := range c.Accepted {
+		if _, err := New(WithBaseURL(base)); err != nil {
+			t.Errorf("New(%q) = %v, want a client", base, err)
+		}
 	}
 }
 
