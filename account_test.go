@@ -66,12 +66,11 @@ func accountCalls() []accountCall {
 	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	until := since.Add(24 * time.Hour)
 	span := "since=2026-12-01T00%3A00%3A00Z&until=2026-12-02T00%3A00%3A00Z"
-	seven := 7
-	request := DeliveryRequest{Kind: "webhook", Name: "hook", Config: map[string]any{"url": "u"},
-		Secret: map[string]string{"k": "v"}, SASURL: "s", Mode: "archive", RetentionDays: &seven,
-		Files: []DeliveryFileChoice{{DatasetID: "tor_ip", Format: "csvgz"}}, ResetHostKey: true}
-	requestBody := `{"config":{"url":"u"},"files":[{"dataset_id":"tor_ip","format":"csvgz"}],"kind":"webhook",` +
-		`"mode":"archive","name":"hook","reset_host_key":true,"retention_days":7,"sas_url":"s","secret":{"k":"v"}}`
+	request := DeliveryCreateRequest{Kind: "webhook", Name: "hook", Config: map[string]any{"url": "u"},
+		Secret: map[string]string{"k": "v"}, SASURL: "s", Mode: "archive", RetentionDays: Set(7),
+		Files: []DeliveryFileChoice{{DatasetID: "tor_ip", Format: "csvgz"}}}
+	sent := `{"kind":"webhook","name":"hook","config":{"url":"u"},"secret":{"k":"v"},"sas_url":"s",` +
+		`"mode":"archive","retention_days":7,"files":[{"dataset_id":"tor_ip","format":"csvgz"}]}`
 	change := func(f func(*DeliveryAPI, context.Context, string) (*DeliveryDestinationResult, error)) func(context.Context, *Client) (any, error) {
 		return func(ctx context.Context, c *Client) (any, error) { return f(c.Delivery, ctx, destinationID) }
 	}
@@ -81,10 +80,11 @@ func accountCalls() []accountCall {
 			`{"rc":"OK","destinations":[` + fixtureDestination + `],"limits":{"webhook":{"max":2,"used":1}}}`, true},
 		{"Delivery.Get", change((*DeliveryAPI).Get), "GET", destinationBase, "", "", fixtureResult, true},
 		{"Delivery.Create", func(ctx context.Context, c *Client) (any, error) { return c.Delivery.Create(ctx, request) },
-			"POST", "/api/v1/iam/delivery/destinations", "", requestBody, fixtureResult, false},
+			"POST", "/api/v1/iam/delivery/destinations", "", sent, fixtureResult, false},
 		{"Delivery.Update", func(ctx context.Context, c *Client) (any, error) {
-			return c.Delivery.Update(ctx, destinationID, DeliveryRequest{KeepEveryBuild: true, Files: []DeliveryFileChoice{}})
-		}, "PUT", destinationBase, "", `{"files":[],"retention_days":null}`, fixtureResult, false},
+			return c.Delivery.Update(ctx, destinationID, DeliveryUpdateRequest{
+				RetentionDays: Null[int](), Files: []DeliveryFileChoice{}, ResetHostKey: true})
+		}, "PUT", destinationBase, "", `{"retention_days":null,"files":[],"reset_host_key":true}`, fixtureResult, false},
 		{"Delivery.Delete", func(ctx context.Context, c *Client) (any, error) { return nil, c.Delivery.Delete(ctx, destinationID) },
 			"DELETE", destinationBase, "", "", `{"rc":"OK"}`, false},
 		{"Delivery.Test", func(ctx context.Context, c *Client) (any, error) { return c.Delivery.Test(ctx, destinationID) },
@@ -93,53 +93,53 @@ func accountCalls() []accountCall {
 		{"Delivery.Pause", change((*DeliveryAPI).Pause), "POST", destinationBase + "/pause", "", "", fixtureResult, false},
 		{"Delivery.Resume", change((*DeliveryAPI).Resume), "POST", destinationBase + "/resume", "", "", fixtureResult, false},
 		{"Delivery.DeliverNow", func(ctx context.Context, c *Client) (any, error) {
-			return c.Delivery.DeliverNow(ctx, destinationID, true)
+			return c.Delivery.DeliverNow(ctx, destinationID, DeliverNowOptions{Full: true})
 		},
 			"POST", destinationBase + "/deliver", "", `{"full":true}`, `{"rc":"OK","due":2}`, false},
 		{"Delivery.History", func(ctx context.Context, c *Client) (any, error) {
-			return c.Delivery.History(ctx, DeliveryHistoryOptions{})
+			return c.Delivery.History(ctx, DeliveryHistoryQuery{})
 		}, "GET", "/api/v1/iam/delivery/history", "", "", fixtureHistory, true},
 		{"Delivery.History of one", func(ctx context.Context, c *Client) (any, error) {
-			return c.Delivery.History(ctx, DeliveryHistoryOptions{DestinationID: destinationID, Page: 2, PageSize: 5})
+			return c.Delivery.History(ctx, DeliveryHistoryQuery{DestinationID: destinationID, Page: 2, PageSize: 5})
 		}, "GET", destinationBase + "/history", "page=2&page_size=5", "", fixtureHistory, true},
 		{"Delivery.WebhookAttempts", func(ctx context.Context, c *Client) (any, error) {
-			return c.Delivery.WebhookAttempts(ctx, destinationID, WebhookAttemptsOptions{Limit: 3, Iterator: "it"})
+			return c.Delivery.WebhookAttempts(ctx, destinationID, WebhookAttemptsQuery{Limit: 3, Iterator: "it"})
 		}, "GET", destinationBase + "/webhook-attempts", "limit=3&iterator=it", "", fixtureAttempts, true},
 		{"Delivery.ResendWebhook", func(ctx context.Context, c *Client) (any, error) {
-			return nil, c.Delivery.ResendWebhook(ctx, destinationID, "msg/../x?y#z%2F")
-		}, "POST", destinationBase + "/webhook-attempts/msg%2F..%2Fx%3Fy%23z%252F/resend", "", "", `{"rc":"OK"}`, false},
+			return nil, c.Delivery.ResendWebhook(ctx, destinationID, "msg..x?y#z%2F")
+		}, "POST", destinationBase + "/webhook-attempts/msg..x%3Fy%23z%252F/resend", "", "", `{"rc":"OK"}`, false},
 		{"Delivery.Secret", func(ctx context.Context, c *Client) (any, error) { return c.Delivery.Secret(ctx, destinationID) },
 			"GET", destinationBase + "/secret", "", "", `{"rc":"OK","secret":"whsec_SECRET1"}`, true},
 		{"Delivery.RotateSecret", func(ctx context.Context, c *Client) (any, error) { return c.Delivery.RotateSecret(ctx, destinationID) },
 			"POST", destinationBase + "/secret/rotate", "", "", `{"rc":"OK","signing_secret":"whsec_SECRET1"}`, false},
 		{"Usage.Series", func(ctx context.Context, c *Client) (any, error) {
-			return c.Usage.Series(ctx, UsageOptions{Since: since, Until: until, By: "key"})
+			return c.Usage.Series(ctx, UsageQuery{Since: since, Until: until, By: "key"})
 		}, "GET", "/api/v1/iam/usage", span + "&by=key", "", fixtureUsage, true},
 		{"Usage.Top", func(ctx context.Context, c *Client) (any, error) {
-			return c.Usage.Top(ctx, "client_ip", UsageTopOptions{})
+			return c.Usage.Top(ctx, UsageTopQuery{By: "client_ip"})
 		}, "GET", "/api/v1/iam/usage/top", "by=client_ip", "", fixtureRanking, true},
-		{"Usage.Alerts", func(ctx context.Context, c *Client) (any, error) { return c.Usage.Alerts(ctx) },
+		{"Usage.ListAlerts", func(ctx context.Context, c *Client) (any, error) { return c.Usage.ListAlerts(ctx) },
 			"GET", "/api/v1/iam/usage/alerts", "", "", `{"rc":"OK","max":5,"alerts":[` + fixtureAlert + `]}`, true},
 		{"Usage.CreateAlert", func(ctx context.Context, c *Client) (any, error) {
-			return c.Usage.CreateAlert(ctx, UsageAlertRequest{ThresholdPct: 50})
+			return c.Usage.CreateAlert(ctx, UsageAlertCreateRequest{ThresholdPct: 50})
 		}, "POST", "/api/v1/iam/usage/alerts", "", `{"threshold_pct":50}`, `{"rc":"OK","alert":` + fixtureAlert + `}`, false},
 		{"Usage.UpdateAlert", func(ctx context.Context, c *Client) (any, error) {
-			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{Name: "half"})
+			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertUpdateRequest{Name: new("half")})
 		}, "PUT", "/api/v1/iam/usage/alerts/" + alertID, "", `{"name":"half"}`, `{"rc":"OK","alert":` + fixtureAlert + `}`, false},
 		{"Usage.UpdateAlert clearing its name", func(ctx context.Context, c *Client) (any, error) {
-			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{ClearName: true})
+			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertUpdateRequest{Name: new("")})
 		}, "PUT", "/api/v1/iam/usage/alerts/" + alertID, "", `{"name":""}`, `{"rc":"OK","alert":` + fixtureAlert + `}`, false},
 		{"Usage.DeleteAlert", func(ctx context.Context, c *Client) (any, error) { return nil, c.Usage.DeleteAlert(ctx, alertID) },
 			"DELETE", "/api/v1/iam/usage/alerts/" + alertID, "", "", `{"rc":"OK"}`, false},
 		{"APIKeys.Create", func(ctx context.Context, c *Client) (any, error) {
-			return c.APIKeys.Create(ctx, APIKeyRequest{Name: "n", AllowedScopes: []string{"ip.lookup"},
-				AllowedCIDRs: []string{}, NeverExpires: true})
-		}, "POST", "/api/v1/iam/apikeys", "", `{"allowed_cidrs":[],"allowed_scopes":["ip.lookup"],"expires":null,"name":"n"}`, fixtureKey, false},
+			return c.APIKeys.Create(ctx, APIKeyCreateRequest{Name: "n", AllowedScopes: []string{"ip.lookup"},
+				AllowedCIDRs: []string{}, Expires: Null[time.Time]()})
+		}, "POST", "/api/v1/iam/apikeys", "", `{"name":"n","allowed_scopes":["ip.lookup"],"allowed_cidrs":[],"expires":null}`, fixtureKey, false},
 		{"APIKeys.Create with an end", func(ctx context.Context, c *Client) (any, error) {
-			return c.APIKeys.Create(ctx, APIKeyRequest{Name: "n", Expires: &until})
-		}, "POST", "/api/v1/iam/apikeys", "", `{"expires":"2026-12-02T00:00:00Z","name":"n"}`, fixtureKey, false},
+			return c.APIKeys.Create(ctx, APIKeyCreateRequest{Name: "n", Expires: Set(until)})
+		}, "POST", "/api/v1/iam/apikeys", "", `{"name":"n","expires":"2026-12-02T00:00:00Z"}`, fixtureKey, false},
 		{"APIKeys.Create taking the key's end", func(ctx context.Context, c *Client) (any, error) {
-			return c.APIKeys.Create(ctx, APIKeyRequest{Name: "n"})
+			return c.APIKeys.Create(ctx, APIKeyCreateRequest{Name: "n"})
 		}, "POST", "/api/v1/iam/apikeys", "", `{"name":"n"}`, fixtureKey, false},
 		{"APIKeys.RotateSelf", func(ctx context.Context, c *Client) (any, error) { return c.APIKeys.RotateSelf(ctx) },
 			"POST", "/api/v1/iam/apikeys/self/rotate", "", "", fixtureKey, false},
@@ -264,6 +264,13 @@ func TestATooSoonIsHandedBackAtOnce(t *testing.T) {
 			}
 		})
 	}
+	// One that says no time is a rate limit all the same, never a spent quota.
+	bare := &origin{status: 429, answer: `{"rc":"TOO_SOON"}`}
+	_, bareErr := bare.client(t).Delivery.List(t.Context())
+	var waiting *Error
+	if !errors.As(bareErr, &waiting) || waiting.Kind != KindRateLimited || bare.count() != 1 {
+		t.Errorf("TOO_SOON with no time: %v, %d requests", bareErr, bare.count())
+	}
 	// A lookup handed one does not wait it out either.
 	o := &origin{status: 429, header: map[string]string{"Retry-After": "1"}, answer: `{"rc":"TOO_SOON"}`}
 	if _, err := o.client(t).Lookup(t.Context(), "45.83.91.1"); err == nil || o.count() != 1 {
@@ -363,13 +370,28 @@ func TestATestIsGivenTwoMinutes(t *testing.T) {
 		t.Errorf("ctx did not end a test: %v", err)
 	}
 	for timeout, want := range map[time.Duration]time.Duration{
-		0: 0, -1: 0, time.Second: 2 * time.Minute, 2 * time.Minute: 0, time.Hour: 0,
+		0: 0, time.Second: deliveryTestTimeout, 30 * time.Second: deliveryTestTimeout, time.Hour: time.Hour,
 	} {
-		if got := testBound(timeout); got != want {
-			t.Errorf("testBound(%s) = %s, want %s", timeout, got, want)
+		var bound time.Duration
+		var bounded bool
+		transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+			deadline, ok := r.Context().Deadline()
+			bound, bounded = time.Until(deadline), ok
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(answer)), Header: http.Header{}}, nil
+		})
+		c := o.client(t, WithHTTPClient(&http.Client{Timeout: timeout, Transport: transport}))
+		if _, err := c.Delivery.Test(t.Context(), destinationID); err != nil {
+			t.Fatal(err)
+		}
+		if bounded != (want > 0) || bounded && (bound > want || bound < want-5*time.Second) {
+			t.Errorf("a client timeout of %s bounded a test by %s (%t), want %s", timeout, bound, bounded, want)
 		}
 	}
 }
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestAnIDThatIsNoUUIDIsNotSent(t *testing.T) {
 	o := &origin{answer: `{"rc":"OK"}`}
@@ -378,23 +400,23 @@ func TestAnIDThatIsNoUUIDIsNotSent(t *testing.T) {
 	for _, id := range bad {
 		calls := []func() error{
 			func() error { _, err := c.Delivery.Get(ctx, id); return err },
-			func() error { _, err := c.Delivery.Update(ctx, id, DeliveryRequest{}); return err },
+			func() error { _, err := c.Delivery.Update(ctx, id, DeliveryUpdateRequest{}); return err },
 			func() error { return c.Delivery.Delete(ctx, id) },
 			func() error { _, err := c.Delivery.Test(ctx, id); return err },
 			func() error { _, err := c.Delivery.Activate(ctx, id); return err },
 			func() error { _, err := c.Delivery.Pause(ctx, id); return err },
 			func() error { _, err := c.Delivery.Resume(ctx, id); return err },
-			func() error { _, err := c.Delivery.DeliverNow(ctx, id, false); return err },
-			func() error { _, err := c.Delivery.WebhookAttempts(ctx, id, WebhookAttemptsOptions{}); return err },
+			func() error { _, err := c.Delivery.DeliverNow(ctx, id, DeliverNowOptions{}); return err },
+			func() error { _, err := c.Delivery.WebhookAttempts(ctx, id, WebhookAttemptsQuery{}); return err },
 			func() error { return c.Delivery.ResendWebhook(ctx, id, "m") },
 			func() error { _, err := c.Delivery.Secret(ctx, id); return err },
 			func() error { _, err := c.Delivery.RotateSecret(ctx, id); return err },
-			func() error { _, err := c.Usage.UpdateAlert(ctx, id, UsageAlertRequest{}); return err },
+			func() error { _, err := c.Usage.UpdateAlert(ctx, id, UsageAlertUpdateRequest{}); return err },
 			func() error { return c.Usage.DeleteAlert(ctx, id) },
 		}
 		if id != "" {
 			calls = append(calls, func() error {
-				_, err := c.Delivery.History(ctx, DeliveryHistoryOptions{DestinationID: id})
+				_, err := c.Delivery.History(ctx, DeliveryHistoryQuery{DestinationID: id})
 				return err
 			})
 		}
@@ -405,21 +427,10 @@ func TestAnIDThatIsNoUUIDIsNotSent(t *testing.T) {
 			}
 		}
 	}
-	for _, msgID := range []string{"", ".", ".."} {
+	for _, msgID := range []string{"", ".", "..", "a/b"} {
 		if err := c.Delivery.ResendWebhook(ctx, destinationID, msgID); err == nil {
 			t.Errorf("message ID %q was taken", msgID)
 		}
-	}
-	seven := 7
-	when := time.Now()
-	if _, err := c.Delivery.Create(ctx, DeliveryRequest{RetentionDays: &seven, KeepEveryBuild: true}); err == nil {
-		t.Error("RetentionDays with KeepEveryBuild was taken")
-	}
-	if _, err := c.APIKeys.Create(ctx, APIKeyRequest{Expires: &when, NeverExpires: true}); err == nil {
-		t.Error("Expires with NeverExpires was taken")
-	}
-	if _, err := c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{Name: "n", ClearName: true}); err == nil {
-		t.Error("Name with ClearName was taken")
 	}
 	if o.count() != 0 {
 		t.Errorf("sent %d requests", o.count())
@@ -428,19 +439,9 @@ func TestAnIDThatIsNoUUIDIsNotSent(t *testing.T) {
 
 func TestNoSecretIsPrinted(t *testing.T) {
 	ctx := t.Context()
-	o := &origin{answer: fixtureResult}
+	o := &origin{answer: strings.Replace(fixtureResult, `"setup":{}`, `"setup":{"external_id":"SECRET0"}`, 1)}
 	client := o.client(t)
 	result, err := client.Delivery.Get(ctx, destinationID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	o.answer = `{"rc":"OK","secret":"whsec_SECRET1"}`
-	secret, err := client.Delivery.Secret(ctx, destinationID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	o.answer = `{"rc":"OK","signing_secret":"whsec_SECRET1"}`
-	rotated, err := client.Delivery.RotateSecret(ctx, destinationID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,22 +451,23 @@ func TestNoSecretIsPrinted(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.status, o.answer = 400, `{"rc":"INVALID","errors":["secret:BAD_VALUE"]}`
-	request := DeliveryRequest{Secret: map[string]string{"password": "SECRET4"}, SASURL: "https://x/?sig=SECRET5"}
-	_, refused := client.Delivery.Create(ctx, request)
+	secrets := map[string]string{"password": "SECRET4"}
+	created := DeliveryCreateRequest{Secret: secrets, SASURL: "https://x/?sig=SECRET5"}
+	updated := DeliveryUpdateRequest{Secret: secrets, SASURL: "https://x/?sig=SECRET5"}
+	_, refused := client.Delivery.Create(ctx, created)
 
-	if *result.SigningSecret != "whsec_SECRET1" || secret.Secret != "whsec_SECRET1" ||
-		*rotated.SigningSecret != "whsec_SECRET1" || key.Key != "vpnd_SECRET2" ||
-		request.Secret["password"] != "SECRET4" || request.SASURL != "https://x/?sig=SECRET5" {
+	if *result.SigningSecret != "whsec_SECRET1" || result.Setup["external_id"] != "SECRET0" ||
+		key.Key != "vpnd_SECRET2" || secrets["password"] != "SECRET4" || updated.SASURL != "https://x/?sig=SECRET5" {
 		t.Fatal("a field does not read as it was")
 	}
-	for _, answer := range []any{result, secret, rotated, key} {
+	for _, answer := range []any{result, key} {
 		encoded, err := json.Marshal(answer)
 		if err != nil || !strings.Contains(string(encoded), "SECRET") {
 			t.Errorf("json.Marshal dropped the secret: %s %v", encoded, err)
 		}
 	}
-	values := []any{client, client.Delivery, client.APIKeys, result, *result, secret, *secret, rotated, *rotated,
-		key, *key, request, &request, refused, struct{ R DeliveryRequest }{request}, []CreatedAPIKey{*key}}
+	values := []any{client, client.Delivery, client.APIKeys, result, *result, key, *key, created, &created,
+		updated, &updated, refused, struct{ R DeliveryCreateRequest }{created}, []CreatedAPIKey{*key}}
 	for i, value := range values {
 		var printed strings.Builder
 		for _, verb := range []string{"%v", "%+v", "%#v", "%s"} {
@@ -490,12 +492,12 @@ func TestNoSecretIsPrinted(t *testing.T) {
 func TestAccountAnswersAreReadByTheirRequiredMembers(t *testing.T) {
 	o := &origin{answer: fixtureRanking}
 	client := o.client(t, WithRetries(0))
-	ranking, err := client.Usage.Top(t.Context(), "client_ip", UsageTopOptions{})
+	ranking, err := client.Usage.Top(t.Context(), UsageTopQuery{By: "client_ip"})
 	if err != nil || ranking.Total != nil || ranking.Through != nil {
 		t.Fatalf("%+v %v", ranking, err)
 	}
 	o.answer = fixtureUsage
-	usage, err := client.Usage.Series(t.Context(), UsageOptions{})
+	usage, err := client.Usage.Series(t.Context(), UsageQuery{})
 	if err != nil || usage.Grain != "a_new_grain" || usage.Total != 5000000000 {
 		t.Fatalf("%+v %v", usage, err)
 	}

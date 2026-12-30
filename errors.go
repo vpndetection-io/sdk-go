@@ -102,10 +102,15 @@ func refusedCall(status int, header http.Header, body []byte) *Error {
 		return refusal
 	}
 	var members struct {
+		Rc         any `json:"rc"`
 		RetryAfter any `json:"retry_after"`
 	}
 	if json.Unmarshal(body, &members) != nil {
 		return refusal
+	}
+	// A TOO_SOON is a wait whether or not it says how long, never a spent quota.
+	if members.Rc == "TOO_SOON" {
+		refusal.Kind = KindRateLimited
 	}
 	text, _ := members.RetryAfter.(string)
 	spelled, ok := rfc3339(text)

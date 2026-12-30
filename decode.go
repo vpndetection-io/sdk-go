@@ -134,7 +134,7 @@ var requiredNullable = map[reflect.Type]bool{
 	reflect.TypeFor[DeliveryWebhookAttempt]():  true,
 	reflect.TypeFor[UsageRanking]():            true,
 	reflect.TypeFor[BillingPlans]():            true,
-	reflect.TypeFor[BillingCurrentPlan]():      true,
+	reflect.TypeFor[BillingOrgPlan]():          true,
 	reflect.TypeFor[BillingScheduledPlan]():    true,
 	reflect.TypeFor[BillingPlan]():             true,
 	reflect.TypeFor[BillingPrice]():            true,

@@ -222,7 +222,7 @@ client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_
 if err != nil {
     return err
 }
-made, err := client.Delivery.Create(ctx, vpndetection.DeliveryRequest{
+made, err := client.Delivery.Create(ctx, vpndetection.DeliveryCreateRequest{
     Kind:   "webhook",
     Name:   "new builds",
     Config: map[string]any{"url": "https://example.com/hook"},
@@ -234,7 +234,7 @@ test, err := client.Delivery.Test(ctx, made.Destination.ID)
 if err != nil {
     return err
 }
-fmt.Println(test.Ok) // false if your endpoint didn't accept the test event
+fmt.Println(test.OK) // false if your endpoint didn't accept the test event
 ```
 
 It stays a draft until you choose its databases with `Update` and call `Activate`. A call that changes something is sent once, so after a network error look with `List` before you make another. The same client reads your usage and sets alerts (`client.Usage`), makes narrower keys (`client.APIKeys`) and lists the plans (`client.Billing`).

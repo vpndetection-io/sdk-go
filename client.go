@@ -122,7 +122,7 @@ func New(opts ...Option) (*Client, error) {
 		Oauth: &OauthAPI{
 			api: keyless, baseURL: withoutLogin(cfg.baseURL), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
-		Delivery:    &DeliveryAPI{api: inner, retries: cfg.retries, testBound: testBound(cfg.httpClient.Timeout)},
+		Delivery:    &DeliveryAPI{api: inner, retries: cfg.retries, timeout: cfg.httpClient.Timeout},
 		Usage:       &UsageAPI{api: inner, retries: cfg.retries},
 		APIKeys:     &APIKeysAPI{api: inner},
 		Billing:     &BillingAPI{api: inner, retries: cfg.retries},

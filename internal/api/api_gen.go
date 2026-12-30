@@ -411,8 +411,8 @@ type AccountCreateApikeyRequest struct {
 
 // AccountCreatedApikey A new key, or a newly rotated one, with its secret.
 type AccountCreatedApikey struct {
-	// AllowedCidrs The addresses a new key may be sent from, an empty list meaning anywhere. Missing after a rotation, which changes nothing about them.
-	AllowedCidrs *[]string `json:"allowed_cidrs,omitempty"`
+	// AllowedCIDRs The addresses a new key may be sent from, an empty list meaning anywhere. Missing after a rotation, which changes nothing about them.
+	AllowedCIDRs *[]string `json:"allowed_cidrs,omitempty"`
 
 	// AllowedScopes What a new key may do. Missing after a rotation, which changes nothing about it.
 	AllowedScopes *[]string `json:"allowed_scopes,omitempty"`
@@ -421,7 +421,7 @@ type AccountCreatedApikey struct {
 	Expires *time.Time `json:"expires,omitempty"`
 
 	// ID The key's ID, which rotating, revoking and revealing it take.
-	ID openapi_types.UUID `json:"id"`
+	ID string `json:"id"`
 
 	// Key The secret, which is what your server sends as its API key. Keep it where only that server can read it. If it gets lost, `reveal` or the console shows it again, to whoever is allowed to see keys.
 	Key string `json:"key"`
@@ -1293,8 +1293,8 @@ type DeliveryFile struct {
 	// Path Where the file is, inside the destination.
 	Path *string `json:"path"`
 
-	// Sha256 That file's checksum.
-	Sha256 *string `json:"sha256"`
+	// SHA256 That file's checksum.
+	SHA256 *string `json:"sha256"`
 }
 
 // DeliveryFileChoice A database and a format.
@@ -1399,8 +1399,8 @@ type DeliveryTestResult struct {
 	// Fingerprints For `sftp`: the server's keys, to compare with its own.
 	Fingerprints *[]string `json:"fingerprints,omitempty"`
 
-	// Ok Whether every step passed.
-	Ok bool `json:"ok"`
+	// OK Whether every step passed.
+	OK bool `json:"ok"`
 
 	// Rc `SUCCESS` when the test ran, whatever it found.
 	Rc string `json:"rc"`
@@ -1417,8 +1417,8 @@ type DeliveryTestStep struct {
 	// Detail What the other side said.
 	Detail *string `json:"detail,omitempty"`
 
-	// Ok Whether it worked.
-	Ok bool `json:"ok"`
+	// OK Whether it worked.
+	OK bool `json:"ok"`
 
 	// Step What was tried.
 	Step string `json:"step"`

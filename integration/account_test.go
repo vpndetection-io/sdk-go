@@ -26,7 +26,7 @@ func TestATierKeyReadsThePlansAndNoDeliveryOrUsage(t *testing.T) {
 			t.Errorf("%s: plans: %+v %v", r.tier, plans, err)
 		}
 		_, deliveries := client.Delivery.List(t.Context())
-		_, usage := client.Usage.Series(t.Context(), vpndetection.UsageOptions{})
+		_, usage := client.Usage.Series(t.Context(), vpndetection.UsageQuery{})
 		for call, err := range map[string]error{"Delivery.List": deliveries, "Usage.Series": usage} {
 			var refused *vpndetection.Error
 			if !errors.As(err, &refused) || refused.Kind != vpndetection.KindForbidden {
