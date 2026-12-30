@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 5.3.2 are described by their release commits.
 
+## 6.7.0 - 2026-12-30
+
+### Features
+
+- Add database delivery, usage, API key and billing plan calls ([`290c2eb`](https://github.com/vpndetection-io/sdk-go/commit/290c2ebced3b5857db5baf2d189a42fae8767eab))
+- Name the refused fields in errors, and read a dated 429 as a rate limit ([`e319ce1`](https://github.com/vpndetection-io/sdk-go/commit/e319ce16d66d3b6124685fb046bbf56094eedb1c))
+- Take API spec 2026.12.30 ([`90d5026`](https://github.com/vpndetection-io/sdk-go/commit/90d50260c3852ac89662fa130fa4f4b4d6b0523f))
+
+### Fixes
+
+- Middleware: hide a numeric password that reads as a port when options print ([`70274e3`](https://github.com/vpndetection-io/sdk-go/commit/70274e37fc8cc08739501be6561d2bef16b53b20))
+- Stop a batch entry's error repeating the address as typed ([`235bd42`](https://github.com/vpndetection-io/sdk-go/commit/235bd425384f1005b766ff395abb4aa936e27cc8))
+- Middleware: recognize StatusDrift and wallabag as crawlers ([`e831b61`](https://github.com/vpndetection-io/sdk-go/commit/e831b61f1fa37c3fd3a0e8ee4f40d4f4aa076d57))
+
 ## 6.6.1 - 2026-12-29
 
 ### Fixes
