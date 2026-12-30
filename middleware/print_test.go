@@ -62,3 +62,22 @@ func TestPrintedOptionsStillSayWhatTheyHold(t *testing.T) {
 		t.Errorf("printed %s, want an empty APIKey", said)
 	}
 }
+
+// A password of digits with the host left off reads as a port.
+func TestPrintedOptionsHoldNoPasswordThatReadsAsAPort(t *testing.T) {
+	for _, base := range []string{"https://alice:12345", "http://alice:12345/v1", "https://s3crettoken:443"} {
+		said := fmt.Sprintf("%+v", middleware.Options[string]{BaseURL: base})
+		if !strings.Contains(said, "BaseURL:[redacted]") {
+			t.Errorf("base %q: printed %s", base, said)
+		}
+	}
+	for _, base := range []string{
+		"http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080", "https://api.example.test:8443",
+		"http://gateway",
+	} {
+		said := fmt.Sprintf("%+v", middleware.Options[string]{BaseURL: base})
+		if !strings.Contains(said, "BaseURL:"+base) {
+			t.Errorf("base %q: printed %s", base, said)
+		}
+	}
+}
