@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime/types"
+
+	"github.com/vpndetection-io/sdk-go/v6/internal/api"
 )
 
 // Reads the JSON answer a call returns. Anything but a 2xx is classified by its
@@ -121,6 +123,23 @@ var heldDates = map[reflect.Type][]string{
 	reflect.TypeFor[BitTorrentDetail]():  {"first_seen", "last_seen"},
 }
 
+// The account shapes holding a member the spec requires and lets be null: it is
+// read as nil, and an answer leaving it out is refused.
+var requiredNullable = map[reflect.Type]bool{
+	reflect.TypeFor[DeliveryDestination]():     true,
+	reflect.TypeFor[DeliveryFile]():            true,
+	reflect.TypeFor[api.DeliverySetUpBy]():     true,
+	reflect.TypeFor[DeliveryAttempt]():         true,
+	reflect.TypeFor[DeliveryWebhookAttempts](): true,
+	reflect.TypeFor[DeliveryWebhookAttempt]():  true,
+	reflect.TypeFor[UsageRanking]():            true,
+	reflect.TypeFor[BillingPlans]():            true,
+	reflect.TypeFor[BillingCurrentPlan]():      true,
+	reflect.TypeFor[BillingScheduledPlan]():    true,
+	reflect.TypeFor[BillingPlan]():             true,
+	reflect.TypeFor[BillingPrice]():            true,
+}
+
 func isDay(raw any) bool {
 	value, ok := raw.(string)
 	if !ok {
@@ -196,7 +215,8 @@ func complete(t reflect.Type, raw any, noNull bool) (any, bool) {
 			required := field.Type.Kind() != reflect.Pointer && !strings.Contains(options, "omitempty")
 			held := slices.Contains(heldRequired[t], name)
 			null := present && value == nil
-			if (required || held) && !present || null && (held || noNull) {
+			nullable := requiredNullable[t] && !strings.Contains(options, "omitempty")
+			if (required || held || nullable) && !present || null && (held || noNull) {
 				return raw, false
 			}
 			if present {

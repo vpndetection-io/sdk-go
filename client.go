@@ -66,6 +66,15 @@ type Client struct {
 	// Oauth is the device sign-in, which hands a program one of a person's API
 	// keys. Its requests never carry this client's key.
 	Oauth *OauthAPI
+	// Delivery sends each new database build to a webhook or to storage of
+	// yours, for keys that carry the delivery.manage scope.
+	Delivery *DeliveryAPI
+	// Usage is your organization's requests and its usage alerts.
+	Usage *UsageAPI
+	// APIKeys makes a narrower API key, and rotates or revokes the client's own.
+	APIKeys *APIKeysAPI
+	// Billing is the plans on sale.
+	Billing *BillingAPI
 
 	api   *api.ClientWithResponses
 	cache *answerCache
@@ -113,6 +122,10 @@ func New(opts ...Option) (*Client, error) {
 		Oauth: &OauthAPI{
 			api: keyless, baseURL: withoutLogin(cfg.baseURL), retries: cfg.retries, sleep: sleep, now: time.Now,
 		},
+		Delivery:    &DeliveryAPI{api: inner, retries: cfg.retries, testBound: testBound(cfg.httpClient.Timeout)},
+		Usage:       &UsageAPI{api: inner, retries: cfg.retries},
+		APIKeys:     &APIKeysAPI{api: inner},
+		Billing:     &BillingAPI{api: inner, retries: cfg.retries},
 		api:         inner,
 		concurrency: cfg.concurrency,
 		retries:     cfg.retries,

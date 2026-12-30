@@ -213,6 +213,32 @@ Open it again after each refresh. `DownloadFile` writes beside the old file and 
 
 `Database.List` names every database, and its `Standing` says whether you have a license. Without one a download is refused as `KindForbidden`, and [you can ask for an evaluation license](https://vpndetection.io/contact?purpose=evaluation&subject=Evaluation+license&utm_source=readme&utm_medium=referral&utm_campaign=sdk-go). `Database.Metadata` says what's in a file and when it was built. When a webhook names a build, `Database.AtBuild(build)` downloads that one, with the same four calls, for the seven days we keep it. [Fetching files by API](https://docs.vpndetection.io/integrations/database-api?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) covers checking and swapping them, and [File formats](https://docs.vpndetection.io/database/formats?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go) how the CSV ones are laid out.
 
+## Hear about a new database instead of asking
+
+The same files can come to you. This makes a webhook that's told about each new build, and tries it, with a key that has the **Manage database delivery** permission, which you tick on it in the console under API, Keys:
+
+```go
+client, err := vpndetection.New(vpndetection.WithAPIKey(os.Getenv("VPNDETECTION_API_KEY")))
+if err != nil {
+    return err
+}
+made, err := client.Delivery.Create(ctx, vpndetection.DeliveryRequest{
+    Kind:   "webhook",
+    Name:   "new builds",
+    Config: map[string]any{"url": "https://example.com/hook"},
+})
+if err != nil {
+    return err
+}
+test, err := client.Delivery.Test(ctx, made.Destination.ID)
+if err != nil {
+    return err
+}
+fmt.Println(test.Ok) // false if your endpoint didn't accept the test event
+```
+
+It stays a draft until you choose its databases with `Update` and call `Activate`. A call that changes something is sent once, so after a network error look with `List` before you make another. The same client reads your usage and sets alerts (`client.Usage`), makes narrower keys (`client.APIKeys`) and lists the plans (`client.Billing`).
+
 ## For apps that sign people in
 
 These calls are for a program whose users have VPNDetection accounts of their own, and none of them sends your API key. [Keys and sign-in](https://docs.vpndetection.io/api/auth?utm_source=readme&utm_medium=referral&utm_campaign=sdk-go#oauth-tokens) explains the flows, the scopes and what each token is good for.
