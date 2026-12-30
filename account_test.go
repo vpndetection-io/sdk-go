@@ -126,6 +126,9 @@ func accountCalls() []accountCall {
 		{"Usage.UpdateAlert", func(ctx context.Context, c *Client) (any, error) {
 			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{Name: "half"})
 		}, "PUT", "/api/v1/iam/usage/alerts/" + alertID, "", `{"name":"half"}`, `{"rc":"OK","alert":` + fixtureAlert + `}`, false},
+		{"Usage.UpdateAlert clearing its name", func(ctx context.Context, c *Client) (any, error) {
+			return c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{ClearName: true})
+		}, "PUT", "/api/v1/iam/usage/alerts/" + alertID, "", `{"name":""}`, `{"rc":"OK","alert":` + fixtureAlert + `}`, false},
 		{"Usage.DeleteAlert", func(ctx context.Context, c *Client) (any, error) { return nil, c.Usage.DeleteAlert(ctx, alertID) },
 			"DELETE", "/api/v1/iam/usage/alerts/" + alertID, "", "", `{"rc":"OK"}`, false},
 		{"APIKeys.Create", func(ctx context.Context, c *Client) (any, error) {
@@ -329,6 +332,12 @@ func TestA429sBodySaysWhenToTryAgain(t *testing.T) {
 			t.Errorf("header %q: %+v", c.header, refused)
 		}
 	}
+	// A read handed a time to try again does not wait for it, whatever its code.
+	soon := time.Now().Add(3 * time.Second).UTC().Format(time.RFC3339)
+	dated := &origin{status: 429, answer: `{"rc":"ANOTHER_CODE","retry_after":"` + soon + `"}`}
+	if _, err := dated.client(t).Delivery.List(t.Context()); err == nil || dated.count() != 1 {
+		t.Errorf("a dated refusal was waited out: %d requests, %v", dated.count(), err)
+	}
 	// A lookup's 429 reads as it did: by its header alone.
 	o := &origin{status: 429, answer: `{"error":"quota","retry_after":"` + when + `"}`}
 	_, err := o.client(t).Lookup(t.Context(), "45.83.91.1")
@@ -408,6 +417,9 @@ func TestAnIDThatIsNoUUIDIsNotSent(t *testing.T) {
 	}
 	if _, err := c.APIKeys.Create(ctx, APIKeyRequest{Expires: &when, NeverExpires: true}); err == nil {
 		t.Error("Expires with NeverExpires was taken")
+	}
+	if _, err := c.Usage.UpdateAlert(ctx, alertID, UsageAlertRequest{Name: "n", ClearName: true}); err == nil {
+		t.Error("Name with ClearName was taken")
 	}
 	if o.count() != 0 {
 		t.Errorf("sent %d requests", o.count())

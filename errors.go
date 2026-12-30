@@ -58,8 +58,9 @@ type Error struct {
 	Limit int
 
 	cause error
-	// Set for TOO_SOON, whose wait can be an hour: no call waits it out by itself.
-	tooSoon bool
+	// Set where no call waits the refusal out by itself: a TOO_SOON, or a time
+	// to try again read from the body, either of which can be an hour away.
+	handBack bool
 }
 
 func (e *Error) Error() string {
@@ -113,6 +114,7 @@ func refusedCall(status int, header http.Header, body []byte) *Error {
 	}
 	if when, err := time.Parse(time.RFC3339Nano, spelled); err == nil {
 		refusal.Kind, refusal.RetryAfter = KindRateLimited, max(0, time.Until(when))
+		refusal.handBack = true
 	}
 	return refusal
 }
@@ -128,7 +130,7 @@ func (e *Error) readMembers(body []byte) {
 	var named []string
 	var limit int
 	if json.Unmarshal(members["rc"], &code) == nil {
-		e.tooSoon = code == "TOO_SOON"
+		e.handBack = code == "TOO_SOON"
 	}
 	if json.Unmarshal(members["errors"], &named) == nil {
 		e.Errors = named
