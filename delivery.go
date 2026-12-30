@@ -235,8 +235,10 @@ func (d *DeliveryAPI) RotateSecret(ctx context.Context, id string) (string, erro
 
 // DeliveryCreateRequest is the destination Create makes. Only Kind and Name are
 // required, and a member left at its zero value is not sent. Printing one hides
-// Secret and SASURL, but fmt cannot do so through an unexported field, so a
-// struct holding it in one still prints them.
+// Secret and SASURL, and Config is printed as it is. That holds for a value
+// printed or logged by itself: fmt cannot hide them through an unexported
+// field, and log/slog's JSON handler writes them from inside a struct, slice or
+// map.
 type DeliveryCreateRequest struct {
 	// Kind is webhook, s3, s3_compatible, gcs, azure_blob, sftp or ftps.
 	Kind string `json:"kind"`
@@ -280,7 +282,7 @@ func (r DeliveryCreateRequest) LogValue() slog.Value {
 
 // DeliveryUpdateRequest is what Update changes. A member left at its zero value
 // keeps its present value. Printing one hides Secret and SASURL, as
-// DeliveryCreateRequest does and within the same limit.
+// DeliveryCreateRequest does and within the same limits.
 type DeliveryUpdateRequest struct {
 	Name string `json:"name,omitzero"`
 	// Config replaces the whole of the old location.
@@ -358,7 +360,8 @@ type (
 	DeliveryDestinationList = api.DeliveryDestinationList
 	// DeliveryDestinationResult is one destination, what to configure outside
 	// VPNDetection, and a new webhook's signing secret. Printing one hides the
-	// secret and the values under Setup.
+	// secret and the values under Setup, though log/slog's JSON handler writes
+	// them from inside a struct, slice or map.
 	DeliveryDestinationResult = api.DeliveryDestinationResult
 	DeliveryDestination       = api.DeliveryDestination
 	DeliveryLimit             = api.DeliveryLimit

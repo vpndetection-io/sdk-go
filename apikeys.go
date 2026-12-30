@@ -61,5 +61,6 @@ type APIKeyCreateRequest struct {
 
 // CreatedAPIKey is a key just made or rotated. Key is its secret, which no list
 // ever shows, and printing the value hides it, though not from an unexported
-// field, which fmt cannot call through.
+// field, which fmt cannot call through, nor from inside a struct, slice or map
+// that log/slog's JSON handler writes.
 type CreatedAPIKey = api.AccountCreatedApikey

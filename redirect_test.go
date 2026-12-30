@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -73,5 +74,33 @@ func TestARedirectedAccountWriteIsNotAnsweredByARead(t *testing.T) {
 			}
 			server.Close()
 		}
+	}
+}
+
+// A write with no body, redirected elsewhere with its method kept, is not sent
+// there: that server's answer would pass for the API's.
+func TestAWriteWithNoBodyGoesToNoOtherOrigin(t *testing.T) {
+	var reached atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached.Add(1)
+		_, _ = io.WriteString(w, `{"rc":"OK"}`)
+	}))
+	defer other.Close()
+	for _, status := range []int{307, 308} {
+		api := httptest.NewServer(http.RedirectHandler(other.URL, status))
+		client, err := New(WithBaseURL(api.URL), WithAPIKey("k"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, call := range map[string]func() error{
+			"RevokeSelf": func() error { return client.APIKeys.RevokeSelf(t.Context()) },
+			"Delete":     func() error { return client.Delivery.Delete(t.Context(), destinationID) },
+		} {
+			var refused *Error
+			if err := call(); !errors.As(err, &refused) || refused.StatusCode != status || reached.Load() != 0 {
+				t.Errorf("%s on %d: %v, the other origin was sent %d", name, status, err, reached.Load())
+			}
+		}
+		api.Close()
 	}
 }

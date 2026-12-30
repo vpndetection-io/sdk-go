@@ -941,11 +941,12 @@ func redirectControlled(client *http.Client) *http.Client {
 		}
 		// The key, or a base URL's login, goes to no other origin: net/http
 		// copies its header to a subdomain, another port or plain http. Nor does
-		// a body, an OAuth form's tokens and codes among them, which net/http
-		// sends again on a 307 or 308: that redirect is not followed.
+		// a write, which net/http sends again on a 307 or 308, an OAuth form's
+		// tokens and codes with it: that server's answer would pass for the
+		// API's, so the redirect is not followed.
 		if !sameOrigin(via[0].URL, req.URL) {
 			req.Header.Del("Authorization")
-			if req.Body != nil && req.Body != http.NoBody {
+			if req.Method != http.MethodGet {
 				return http.ErrUseLastResponse
 			}
 		}
