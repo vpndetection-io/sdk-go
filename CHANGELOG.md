@@ -12,6 +12,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ### Fixes
 
+- Do not follow a redirect that would turn a write into a read ([`b4a64bd`](https://github.com/vpndetection-io/sdk-go/commit/b4a64bd27b5df5323c6bda9754c4bce9b377086f))
 - Middleware: hide a numeric password that reads as a port when options print ([`70274e3`](https://github.com/vpndetection-io/sdk-go/commit/70274e37fc8cc08739501be6561d2bef16b53b20))
 - Stop a batch entry's error repeating the address as typed ([`235bd42`](https://github.com/vpndetection-io/sdk-go/commit/235bd425384f1005b766ff395abb4aa936e27cc8))
 - Middleware: recognize StatusDrift and wallabag as crawlers ([`e831b61`](https://github.com/vpndetection-io/sdk-go/commit/e831b61f1fa37c3fd3a0e8ee4f40d4f4aa076d57))
