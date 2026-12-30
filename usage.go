@@ -2,6 +2,7 @@ package vpndetection
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/vpndetection-io/sdk-go/v6/internal/api"
@@ -40,6 +41,9 @@ type UsageTopOptions struct {
 // left out.
 type UsageAlertRequest struct {
 	Name string
+	// ClearName sends an empty name, so that UpdateAlert drops the one the alert
+	// has and it goes by its share again. Setting it and Name is a bad_request.
+	ClearName bool
 	// ThresholdPct is the share of the quota that sends the alert, which can go
 	// past 100. CreateAlert needs it.
 	ThresholdPct int
@@ -90,7 +94,7 @@ func (u *UsageAPI) Alerts(ctx context.Context) (*UsageAlertList, error) {
 
 // CreateAlert adds an alert.
 func (u *UsageAPI) CreateAlert(ctx context.Context, r UsageAlertRequest) (*UsageAlert, error) {
-	body, err := r.members().body()
+	body, err := r.body()
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +108,7 @@ func (u *UsageAPI) UpdateAlert(ctx context.Context, id string, r UsageAlertReque
 	if err := checkID(id); err != nil {
 		return nil, err
 	}
-	body, err := r.members().body()
+	body, err := r.body()
 	if err != nil {
 		return nil, err
 	}
@@ -121,11 +125,14 @@ func (u *UsageAPI) DeleteAlert(ctx context.Context, id string) error {
 	return err
 }
 
-func (r UsageAlertRequest) members() members {
+func (r UsageAlertRequest) body() (io.Reader, error) {
+	if r.Name != "" && r.ClearName {
+		return nil, &Error{Kind: KindBadRequest, Message: "set Name or ClearName, not both"}
+	}
 	m := members{}
-	m.put("name", r.Name, r.Name != "")
+	m.put("name", r.Name, r.Name != "" || r.ClearName)
 	m.put("threshold_pct", r.ThresholdPct, r.ThresholdPct != 0)
-	return m
+	return m.body()
 }
 
 func alertOf(answer *api.UsageAlertResult, err error) (*UsageAlert, error) {
