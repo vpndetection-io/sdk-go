@@ -137,7 +137,7 @@ func (d *DatabaseAPI) downloadURL(
 		case res.StatusCode >= 200 && res.StatusCode <= 299:
 			return "", unreadable(res.StatusCode, "the API answered with no redirect to the file")
 		case res.StatusCode != http.StatusFound:
-			return "", errorFromResponse(res.StatusCode, res.Header, body)
+			return "", refusedCall(res.StatusCode, res.Header, body)
 		}
 		location := res.Header.Get("Location")
 		if location == "" {

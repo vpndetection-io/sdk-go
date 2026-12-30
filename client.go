@@ -974,7 +974,8 @@ func untimed(client *http.Client) *http.Client {
 
 // Backs off exponentially, except that a server-supplied Retry-After wins over
 // the schedule. A 429 WITHOUT that header is a spent quota rather than a
-// throttle and is not retried at all, which Error.Retryable decides.
+// throttle and is not retried at all, which Error.Retryable decides. Nor is a
+// TOO_SOON, whose wait can be an hour.
 func withRetry[T any](ctx context.Context, retries int, attempt func() (T, error)) (T, error) {
 	var zero T
 	delay := retryBaseDelay
@@ -984,7 +985,7 @@ func withRetry[T any](ctx context.Context, retries int, attempt func() (T, error
 			return value, nil
 		}
 		var apiErr *Error
-		if remaining <= 0 || !errors.As(err, &apiErr) || !apiErr.Retryable() {
+		if remaining <= 0 || !errors.As(err, &apiErr) || !apiErr.Retryable() || apiErr.tooSoon {
 			return zero, err
 		}
 		wait := delay

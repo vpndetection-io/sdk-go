@@ -16,7 +16,9 @@ import (
 // same thing. A rate limit is the API protecting itself, carries Retry-After,
 // and retrying works. A spent quota carries no such header and retrying will
 // not help until the quota resets (or, for a paid key's overage cap, until it
-// is raised). The header is the only thing that distinguishes them.
+// is raised). The header is what distinguishes them, except that a call other
+// than a lookup is also told when to try again by a retry_after in the refusal,
+// which makes it a rate limit too.
 //
 // KindQuotaExceeded is also what an answer with CapReached true (none is today)
 // raises, as a *CappedError with status 200 that unwraps to an *Error carrying
@@ -43,20 +45,32 @@ type Error struct {
 	StatusCode int
 	// RetryAfter is how long the server asked us to wait. Zero when it did not
 	// ask, or asked for no time at all. On a 429 the Kind tells a spent quota,
-	// which sends no Retry-After, from a rate limit.
+	// which names no time to try again, from a rate limit.
 	RetryAfter time.Duration
 	// Result is the answer a lookup raised KindQuotaExceeded for because its
 	// CapReached is true. Nil on every other error.
 	Result *Result
 
+	// Errors names what an account call was refused for, field by field, such as
+	// url:BAD_URL or allowed_scopes:delivery.manage. Nil when the API named none.
+	Errors []string
+	// Limit is how many you may have, on a LIMIT_REACHED refusal. Zero otherwise.
+	Limit int
+
 	cause error
+	// Set for TOO_SOON, whose wait can be an hour: no call waits it out by itself.
+	tooSoon bool
 }
 
 func (e *Error) Error() string {
-	if e.StatusCode == 0 {
-		return fmt.Sprintf("vpndetection: %s: %s", e.Kind, e.Message)
+	message := e.Message
+	if len(e.Errors) > 0 {
+		message += " (" + strings.Join(e.Errors, ", ") + ")"
 	}
-	return fmt.Sprintf("vpndetection: %s (HTTP %d): %s", e.Kind, e.StatusCode, e.Message)
+	if e.StatusCode == 0 {
+		return fmt.Sprintf("vpndetection: %s: %s", e.Kind, message)
+	}
+	return fmt.Sprintf("vpndetection: %s (HTTP %d): %s", e.Kind, e.StatusCode, message)
 }
 
 // Retryable reports whether retrying this exact request could succeed.
@@ -73,6 +87,58 @@ func (e *Error) Unwrap() error {
 }
 
 func errorFromResponse(status int, header http.Header, body []byte) *Error {
+	refusal := classify(status, header, body)
+	refusal.readMembers(body)
+	return refusal
+}
+
+// refusedCall is errorFromResponse for every call but a lookup: a 429 whose body
+// says when to try again is a rate limit, with or without a Retry-After, which
+// wins where there is one.
+func refusedCall(status int, header http.Header, body []byte) *Error {
+	refusal := errorFromResponse(status, header, body)
+	if status != http.StatusTooManyRequests || refusal.Kind == KindRateLimited {
+		return refusal
+	}
+	var members struct {
+		RetryAfter any `json:"retry_after"`
+	}
+	if json.Unmarshal(body, &members) != nil {
+		return refusal
+	}
+	text, _ := members.RetryAfter.(string)
+	spelled, ok := rfc3339(text)
+	if !ok {
+		return refusal
+	}
+	if when, err := time.Parse(time.RFC3339Nano, spelled); err == nil {
+		refusal.Kind, refusal.RetryAfter = KindRateLimited, max(0, time.Until(when))
+	}
+	return refusal
+}
+
+// The members a refusal may carry beside its code. One that is missing or of
+// another type is left unread: it never fails the error or changes its Kind.
+func (e *Error) readMembers(body []byte) {
+	var members map[string]json.RawMessage
+	if json.Unmarshal(body, &members) != nil {
+		return
+	}
+	var code string
+	var named []string
+	var limit int
+	if json.Unmarshal(members["rc"], &code) == nil {
+		e.tooSoon = code == "TOO_SOON"
+	}
+	if json.Unmarshal(members["errors"], &named) == nil {
+		e.Errors = named
+	}
+	if json.Unmarshal(members["limit"], &limit) == nil {
+		e.Limit = limit
+	}
+}
+
+func classify(status int, header http.Header, body []byte) *Error {
 	message := messageOf(body)
 	if message == "" {
 		message = fmt.Sprintf("request failed with status %d", status)

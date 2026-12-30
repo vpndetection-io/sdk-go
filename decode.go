@@ -23,7 +23,7 @@ import (
 // status, `{}` or `null` an answer of zero values, and a JSON 401 the
 // generated parser could not decode a retried network error.
 func decodeAnswer[T any](res *http.Response, err error) (*T, error) {
-	body, err := answerBody(res, err)
+	body, err := answerBody(res, err, refusedCall)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func decodeAnswer[T any](res *http.Response, err error) (*T, error) {
 
 // Reads a lookup's answer as decodeAnswer reads any other.
 func decodeLookup(res *http.Response, err error) (*Result, error) {
-	body, err := answerBody(res, err)
+	body, err := answerBody(res, err, errorFromResponse)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,9 @@ func decodeLookup(res *http.Response, err error) (*Result, error) {
 }
 
 // The body of a 2xx, or the error its status, its transport or its reading is.
-func answerBody(res *http.Response, err error) ([]byte, error) {
+func answerBody(
+	res *http.Response, err error, refusal func(int, http.Header, []byte) *Error,
+) ([]byte, error) {
 	if err != nil {
 		return nil, errorFromTransport(err)
 	}
@@ -57,7 +59,7 @@ func answerBody(res *http.Response, err error) ([]byte, error) {
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, errorFromResponse(res.StatusCode, res.Header, body)
+		return nil, refusal(res.StatusCode, res.Header, body)
 	}
 	return body, nil
 }
