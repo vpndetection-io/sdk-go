@@ -530,7 +530,7 @@ func (c *Client) lookupChunk(ctx context.Context, keys []answerKey, retries int)
 		if raw, ok := body.Results[ip]; ok {
 			result, ok := lookupResult(raw)
 			if !ok {
-				out[key] = BatchResult{Err: unreadable(body.status, "the batch answer for "+ip+" was not a lookup answer")}
+				out[key] = BatchResult{Err: unreadable(body.status, "the batch answer for this address was not a lookup answer")}
 				continue
 			}
 			if c.cache != nil {
@@ -542,13 +542,13 @@ func (c *Client) lookupChunk(ctx context.Context, keys []answerKey, retries int)
 		if raw, ok := body.Errors[ip]; ok {
 			failed, ok := decodeComplete[api.BatchLookupError](raw, false)
 			if !ok {
-				out[key] = BatchResult{Err: unreadable(body.status, "the batch error for "+ip+" was not one")}
+				out[key] = BatchResult{Err: unreadable(body.status, "the batch error for this address was not one")}
 				continue
 			}
 			out[key] = BatchResult{Err: errorFromEntry(failed.Status, failed.Error)}
 			continue
 		}
-		out[key] = BatchResult{Err: unreadable(body.status, "the batch answer did not include "+ip)}
+		out[key] = BatchResult{Err: unreadable(body.status, "the batch answer did not include this address")}
 	}
 	return out
 }
